@@ -4,6 +4,12 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-11-28
+
+### Changed
+
+- Statement import: a long line description shows in full on hover, and clicking it wraps the whole text in place (click again to shorten it). The same applies to the file preview and to the existing transactions to check.
+
 ## [0.14.0] - 2026-11-28
 
 ### Added
