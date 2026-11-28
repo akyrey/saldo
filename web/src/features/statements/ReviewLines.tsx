@@ -1,4 +1,5 @@
 import { Amount } from "@/components/Amount";
+import { ExpandableText } from "@/components/ExpandableText";
 import { Badge } from "@/components/ui/badge";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { Account } from "@/features/accounts/queries";
@@ -98,7 +99,7 @@ export function ReviewLines({
         >
           <span className="w-24 shrink-0 text-muted-foreground">{line.booked_date}</span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate">{line.description}</span>
+            <ExpandableText text={line.description} />
             {line.reason ? (
               <span className="block text-xs text-muted-foreground">{line.reason}</span>
             ) : null}

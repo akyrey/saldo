@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { explain } from "@/api/errors";
 import { Amount } from "@/components/Amount";
+import { ExpandableText } from "@/components/ExpandableText";
 import { Field } from "@/components/Field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -54,7 +55,7 @@ export function PreviewPanel({ format, mapping, accountId }: PreviewPanelProps) 
             {data.lines.map((line) => (
               <li key={line.row} className="flex flex-wrap items-center gap-3 px-3 py-2">
                 <span className="w-24 shrink-0 text-muted-foreground">{line.booked_date}</span>
-                <span className="min-w-0 flex-1 truncate">{line.description}</span>
+                <ExpandableText text={line.description} className="min-w-0 flex-1" />
                 {line.parts.map((part) => (
                   <span key={part} className="text-xs text-muted-foreground">
                     {part}

@@ -1,4 +1,5 @@
 import { Amount } from "@/components/Amount";
+import { ExpandableText } from "@/components/ExpandableText";
 import { findingLabel, summaryNotes } from "./review-model";
 
 /** What the statement says about existing transactions, and the rows it skipped. */
@@ -14,7 +15,7 @@ export function ReviewNotes({ summary, currency }: { summary: unknown; currency:
               <li key={index} className="flex flex-wrap items-center gap-2 px-3 py-2">
                 <span className="font-medium">{findingLabel(finding.kind)}</span>
                 <span className="text-muted-foreground">{finding.date}</span>
-                <span className="min-w-0 flex-1 truncate">{finding.description}</span>
+                <ExpandableText text={finding.description} className="min-w-0 flex-1" />
                 <Amount value={finding.amount} currency={currency} />
               </li>
             ))}
