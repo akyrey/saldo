@@ -176,6 +176,27 @@ async fn an_existing_transaction_is_a_possible_match_one_to_one() {
 }
 
 #[tokio::test]
+async fn a_card_payment_matches_on_the_date_written_in_its_text() {
+    // Booked on the 24th, eight days after the card was used on the 16th:
+    // outside the three-day window, but the text says when it happened.
+    let f = fixture().await;
+    let existing = spend(&f, 16, "17.90").await;
+    let text = "Pagamento Circuito Internazionale - Data 16/11/26 Ora 14.47 Esercente: Glovo";
+    let detail = upload(&f, &format!("24/11/2026;{text};-17,90;;;\n"))
+        .await
+        .unwrap();
+    assert_eq!(detail.lines[0].status, "possible_match");
+    assert_eq!(detail.lines[0].split_id.as_deref(), Some(existing.as_str()));
+    assert!(
+        detail.lines[0]
+            .reason
+            .as_deref()
+            .unwrap()
+            .contains("0 days")
+    );
+}
+
+#[tokio::test]
 async fn a_split_already_linked_to_a_bank_line_is_no_candidate_but_a_firefly_one_is() {
     let f = fixture().await;
     let linked = spend(&f, 10, "5.00").await;

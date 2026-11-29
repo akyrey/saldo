@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use chrono::NaiveDate;
 use saldo_core::matching::{
     Candidate, Finding, LagWindow, LedgerSplit, Line, fingerprint, ledger_candidates, match_ledger,
-    occurrences,
+    occurrences, written_dates,
 };
 use saldo_core::{AccountId, Currency, CurrencyCode, DateRange, Money, SplitKind};
 use serde_json::{Value, json};
@@ -192,9 +192,12 @@ fn match_existing(
     let result = match_ledger(&matcher_lines, &candidates, LEDGER_WINDOW_DAYS, range, &[]);
     for (line_index, candidate_index) in result.matched {
         let (row, candidate) = (&mut rows[open[line_index]], &candidates[candidate_index]);
-        let days = (candidate.date - lines[open[line_index]].booked_date)
-            .num_days()
-            .abs();
+        // From the closest of the line's dates, the one the match used.
+        let days = matcher_lines[line_index]
+            .dates()
+            .map(|date| (candidate.date - date).num_days().abs())
+            .min()
+            .unwrap_or_default();
         let unit = if days == 1 { "day" } else { "days" };
         let what = if candidate.splits.len() > 1 {
             format!(" (a group of {} splits)", candidate.splits.len())
@@ -226,6 +229,8 @@ fn matcher_line(line: &StatementLine, position: usize, known: &Known<'_>) -> Lin
     if let Some(Some(enrichment)) = known.enrichments.get(position) {
         other_dates.extend(enrichment.order_dates.iter().copied());
     }
+    // The day the card was used, when the bank writes it in the text.
+    other_dates.extend(written_dates(&line.description, line.booked_date));
     Line {
         date: line.booked_date,
         other_dates,

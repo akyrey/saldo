@@ -15,6 +15,7 @@ pub mod ledger;
 pub mod paypal;
 pub mod statement;
 pub mod text;
+pub mod written_date;
 
 pub use amazon::{
     AmazonItem, AmazonMatch, AmazonMatchKind, AmazonOrder, AmazonResult, amazon_orders,
@@ -32,3 +33,4 @@ pub use paypal::{
 };
 pub use statement::{balances_at, split_by_item, statement_gap};
 pub use text::{PER_MILLE, coverage, jaccard, normalise, tokens};
+pub use written_date::{MAX_BOOKING_DELAY_DAYS, written_dates};

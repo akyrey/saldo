@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use chrono::{Days, NaiveDate};
-use saldo_core::matching::statement_gap;
+use saldo_core::matching::{statement_gap, written_dates};
 use saldo_core::{AccountId, Currency, Money};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -214,10 +214,15 @@ impl StatementService {
             .iter()
             .flatten()
             .flat_map(|e| e.order_dates.iter().copied());
+        // And the card dates written in the text, which can be weeks earlier.
+        let written = lines
+            .iter()
+            .flat_map(|l| written_dates(&l.description, l.booked_date));
         let dates = lines
             .iter()
             .flat_map(|l| [l.booked_date, l.accounting_date])
-            .chain(order_dates);
+            .chain(order_dates)
+            .chain(written);
         let (from, to) = (dates.clone().min(), dates.max());
         let margin = Days::new(LEDGER_MARGIN_DAYS);
         let ledger = match (

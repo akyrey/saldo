@@ -39,7 +39,8 @@ pub struct Line {
 }
 
 impl Line {
-    fn dates(&self) -> impl Iterator<Item = NaiveDate> + '_ {
+    /// The line's date followed by its other dates.
+    pub fn dates(&self) -> impl Iterator<Item = NaiveDate> + '_ {
         std::iter::once(self.date).chain(self.other_dates.iter().copied())
     }
 }
