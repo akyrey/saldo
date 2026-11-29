@@ -1,6 +1,7 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { api, call } from "@/api/client";
 import type { components } from "@/api/schema";
+import { todayIso } from "@/lib/dates";
 import { fetchAllPages, MAX_PER_PAGE } from "@/features/shared/pagination";
 import { scopeParam, type Scope } from "@/features/shared/scope";
 
@@ -24,16 +25,22 @@ export function accountsQuery(scope?: Scope) {
   });
 }
 
+// Balances are asked for as of today (the end of the day in the browser's
+// time zone), so transactions dated in the future, such as next month's
+// credit card payment, do not count yet. The date is part of each query key,
+// so the balances refresh once the day changes.
+
 /** Current balances of every account in the scope, keyed by account ID. */
 export function balancesQuery(scope?: Scope) {
   const scopeValue = scopeParam(scope);
+  const date = todayIso();
   return queryOptions({
-    queryKey: ["balances", scopeValue ?? "household"],
+    queryKey: ["balances", scopeValue ?? "household", date],
     queryFn: async () => {
       const balances = await fetchAllPages((page) =>
         call(
           api.GET("/api/v1/accounts/balances", {
-            params: { query: { page, per_page: MAX_PER_PAGE, scope: scopeValue } },
+            params: { query: { page, per_page: MAX_PER_PAGE, scope: scopeValue, date } },
           }),
         ),
       );
@@ -71,14 +78,15 @@ export function accountPagesQuery(filter: AccountListFilter) {
   const { type, active, perPage } = filter;
   const scope = scopeParam(filter.scope);
   const q = filter.q?.trim() || undefined;
+  const date = todayIso();
   return infiniteQueryOptions({
-    queryKey: ["balances", "pages", { scope, type, active, q, perPage }],
+    queryKey: ["balances", "pages", { scope, type, active, q, perPage, date }],
     initialPageParam: 1,
     queryFn: async ({ pageParam }): Promise<AccountPage> => {
       const query = { page: pageParam, per_page: perPage, scope, type, active, q };
       const [accounts, balances] = await Promise.all([
         call(api.GET("/api/v1/accounts", { params: { query } })),
-        call(api.GET("/api/v1/accounts/balances", { params: { query } })),
+        call(api.GET("/api/v1/accounts/balances", { params: { query: { ...query, date } } })),
       ]);
       return { accounts: accounts.data, balances: balances.data, meta: accounts.meta };
     },
@@ -96,10 +104,17 @@ export function accountQuery(id: string) {
 }
 
 export function accountBalanceQuery(id: string) {
+  const date = todayIso();
   return queryOptions({
-    queryKey: ["balances", "one", id],
+    queryKey: ["balances", "one", id, date],
     queryFn: async () =>
-      (await call(api.GET("/api/v1/accounts/{id}/balance", { params: { path: { id } } }))).data,
+      (
+        await call(
+          api.GET("/api/v1/accounts/{id}/balance", {
+            params: { path: { id }, query: { date } },
+          }),
+        )
+      ).data,
   });
 }
 

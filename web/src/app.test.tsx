@@ -14,6 +14,7 @@ import {
   MEMBERS,
   split,
 } from "@/test/fake-api";
+import { todayIso } from "@/lib/dates";
 import { renderApp } from "@/test/render-app";
 
 afterEach(() => {
@@ -125,7 +126,7 @@ describe("route guard", () => {
 
 describe("accounts", () => {
   it("lists active accounts by type with balances and totals", async () => {
-    loggedIn();
+    const seen = loggedIn();
     renderApp("/accounts");
     const user = userEvent.setup();
 
@@ -135,6 +136,12 @@ describe("accounts", () => {
     expect(within(assets).queryByText("Old savings")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Show archived" }));
     expect(await within(assets).findByText("Old savings")).toBeInTheDocument();
+    const balances = seen.filter((r) => r.url.includes("/accounts/balances?"));
+    expect(balances.length).toBeGreaterThan(0);
+    // Future-dated transactions (next month's card payment) must not count yet.
+    expect(balances.every((r) => new URL(r.url).searchParams.get("date") === todayIso())).toBe(
+      true,
+    );
   });
 
   it("loads expense accounts only when their section is opened, a page at a time", async () => {
@@ -211,6 +218,8 @@ describe("accounts", () => {
     const user = userEvent.setup();
 
     expect(await screen.findByTestId("account-balance")).toHaveTextContent("-€10.00");
+    const balance = seen.find((r) => r.url.includes("/accounts/a1/balance"));
+    expect(new URL(balance?.url ?? "http://x").searchParams.get("date")).toBe(todayIso());
     expect(await screen.findByText("Weekend")).toBeInTheDocument();
     expect(screen.getAllByText("-€4.00")).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: /Archive/ }));
