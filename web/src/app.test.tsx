@@ -218,14 +218,33 @@ describe("accounts", () => {
     const user = userEvent.setup();
 
     expect(await screen.findByTestId("account-balance")).toHaveTextContent("-€10.00");
-    const balance = seen.find((r) => r.url.includes("/accounts/a1/balance"));
+    const balance = seen.find((r) => r.url.includes("/accounts/a1/balance?date="));
     expect(new URL(balance?.url ?? "http://x").searchParams.get("date")).toBe(todayIso());
     expect(await screen.findByText("Weekend")).toBeInTheDocument();
+    // Same balance with and without upcoming transactions: no second line.
+    expect(screen.queryByTestId("account-balance-upcoming")).toBeNull();
     expect(screen.getAllByText("-€4.00")).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: /Archive/ }));
     await waitFor(() => expect(seen.some((r) => r.method === "PATCH")).toBe(true));
     const patch = seen.find((r) => r.method === "PATCH");
     expect(await patch?.json()).toEqual({ active: false });
+  });
+
+  it("shows the balance after upcoming transactions only when it differs", async () => {
+    loggedIn({
+      "GET /api/v1/accounts/a1": { data: ACCOUNTS[0] },
+      "GET /api/v1/accounts/a1/balance": (request: Request) => {
+        const upcoming = !new URL(request.url).searchParams.has("date");
+        const balance = upcoming ? "-60.00" : "-10.00";
+        return { data: { account_id: "a1", balance, currency: "EUR" } };
+      },
+    });
+    renderApp("/accounts/a1");
+
+    expect(await screen.findByTestId("account-balance")).toHaveTextContent("-€10.00");
+    expect(await screen.findByTestId("account-balance-upcoming")).toHaveTextContent(
+      "After upcoming: -€60.00",
+    );
   });
 
   it("creates an account and opens it", async () => {

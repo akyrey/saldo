@@ -30,7 +30,12 @@ import { Pager } from "@/features/transactions/Pager";
 import { transactionsQuery } from "@/features/transactions/queries";
 import { TransactionTable } from "@/features/transactions/TransactionTable";
 import { ownerLabel, TYPE_LABELS } from "./grouping";
-import { accountBalanceQuery, accountQuery, accountsQuery } from "./queries";
+import {
+  accountBalanceAfterUpcomingQuery,
+  accountBalanceQuery,
+  accountQuery,
+  accountsQuery,
+} from "./queries";
 
 export function AccountDetailPage() {
   const { accountId } = useParams({ from: "/app/accounts/$accountId" });
@@ -40,6 +45,11 @@ export function AccountDetailPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const account = useQuery(accountQuery(accountId));
   const balance = useQuery(accountBalanceQuery(accountId));
+  const afterUpcoming = useQuery(accountBalanceAfterUpcomingQuery(accountId));
+  // Both are decimal strings from the server in the same format, so comparing
+  // the strings is enough; no need to parse them into numbers.
+  const showAfterUpcoming =
+    balance.data && afterUpcoming.data && afterUpcoming.data.balance !== balance.data.balance;
   const members = useQuery(membersQuery);
   const accounts = useQuery(accountsQuery());
   const categories = useQuery(categoriesQuery);
@@ -140,6 +150,12 @@ export function AccountDetailPage() {
               "…"
             )}
           </dd>
+          {showAfterUpcoming ? (
+            <dd className="text-muted-foreground text-xs" data-testid="account-balance-upcoming">
+              After upcoming:{" "}
+              <Amount value={afterUpcoming.data.balance} currency={afterUpcoming.data.currency} />
+            </dd>
+          ) : null}
         </div>
         <div>
           <dt className="text-muted-foreground">Type</dt>

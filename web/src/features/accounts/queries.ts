@@ -118,6 +118,18 @@ export function accountBalanceQuery(id: string) {
   });
 }
 
+/**
+ * The balance including every transaction, also those dated after today
+ * (planned payments, next month's credit card payment).
+ */
+export function accountBalanceAfterUpcomingQuery(id: string) {
+  return queryOptions({
+    queryKey: ["balances", "one", id, "all-time"],
+    queryFn: async () =>
+      (await call(api.GET("/api/v1/accounts/{id}/balance", { params: { path: { id } } }))).data,
+  });
+}
+
 export const currenciesQuery = queryOptions({
   queryKey: ["currencies"],
   queryFn: async (): Promise<Currency[]> => (await call(api.GET("/api/v1/currencies"))).data,
