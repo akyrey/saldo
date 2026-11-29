@@ -4,6 +4,16 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-11-29
+
+### Fixed
+
+- Account balances on the accounts page and an account's page are now as of today, so transactions dated in the future (such as next month's credit card payment) no longer count yet.
+
+### Added
+
+- An account's page shows the balance after upcoming transactions under today's balance, when future-dated transactions change it.
+
 ## [0.14.1] - 2026-11-28
 
 ### Changed
