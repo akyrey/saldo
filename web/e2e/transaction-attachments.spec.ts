@@ -50,7 +50,14 @@ test("upload, download and delete attachments on a transaction and a bill", asyn
 
   // Saving an edit keeps the split, so the file stays attached.
   await page.getByLabel(/^Amount/).fill("3.50");
+  // Wait for the save itself: navigating away first would cancel the request.
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === "PUT" && r.url().endsWith(`/api/v1/transactions/${groupId}`),
+  );
   await page.getByRole("button", { name: "Save changes" }).click();
+  expect((await saved).ok()).toBe(true);
+  // The editor goes back to the previous page after saving; let it land first.
+  await expect(page).not.toHaveURL(/\/edit$/);
   await page.goto(`/transactions/${groupId}/edit`);
   await expect(page.getByLabel(/^Amount/)).toHaveValue("3.50");
   await expect(page.getByText("Bakery receipt")).toBeVisible();
