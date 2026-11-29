@@ -4,6 +4,13 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.14.3] - 2026-11-29
+
+### Added
+
+- Statement import matches a card payment the bank books days later on the date written in its description (such as "Data 20/11/25 Ora 14.47"), not only on the booked date.
+- The statement review has "Link to a transaction…" on every draft line: pick one of the account's transactions with the same amount within 30 days, or search by description at any amount.
+
 ## [0.14.2] - 2026-11-29
 
 ### Fixed
