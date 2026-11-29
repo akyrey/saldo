@@ -1,6 +1,7 @@
-import { queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { api, call } from "@/api/client";
 import type { components } from "@/api/schema";
+import type { LinkSearch } from "./link-model";
 
 export type Profile = components["schemas"]["ProfileView"];
 export type ProfileRequest = components["schemas"]["ProfileRequest"];
@@ -108,4 +109,15 @@ export async function importAction(id: string, action: ImportAction): Promise<vo
   else if (action === "discard")
     await call(api.POST("/api/v1/statement-imports/{id}/discard", params));
   else await call(api.POST("/api/v1/statement-imports/{id}/revert", params));
+}
+
+/** The account's transactions a line could be linked to by hand. */
+export function linkCandidatesQuery(search: LinkSearch) {
+  return queryOptions({
+    // Under "transactions", so it refreshes when transactions change.
+    queryKey: ["transactions", "link-candidates", search],
+    queryFn: async () =>
+      (await call(api.GET("/api/v1/transactions", { params: { query: search } }))).data,
+    placeholderData: keepPreviousData,
+  });
 }

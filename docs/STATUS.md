@@ -76,6 +76,7 @@ Record every place where the code differs from the architecture document, why, a
 
 Choices the briefs left open (crate picked, naming, a trade-off), with one line of reasoning each, so later phases follow them.
 
+- 2026-11-29 Statement import (owner's request): a card payment the bank books days later also matches on the date written in its text ("Data 20/11/25 Ora 14.47"), within the usual ±3 days; written dates more than 30 days before booking or after it are ignored. The review gains "Link to a transaction…" on every draft line: the account's transactions of the same amount within ±30 days, or of any amount matching typed text; splits another line already links to are left out (the existing `PATCH …/lines/{position}` with `action: link` stores it).
 - 2026-11-27 Phase 13 Track A: decisions taken while building the matching core (also in ARCHITECTURE.md 4.3).
   - A remembered link (pin) wins whatever its amount and date, because it is the owner's decision.
   - A line naming any Amazon order ID, even one missing from the export, is never matched by amount, because the ID is authoritative.

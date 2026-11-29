@@ -103,7 +103,7 @@ function detail(status: string, extra: object = {}) {
   };
 }
 
-function api(committedAfterCommit = true) {
+function api(committedAfterCommit = true, transactions: object[] = []) {
   let committed = false;
   return fakeApi({
     "GET /api/v1/auth/me": ME,
@@ -116,7 +116,7 @@ function api(committedAfterCommit = true) {
       account("x1", "Groceries", "expense"),
     ]),
     "GET /api/v1/categories": list([]),
-    "GET /api/v1/transactions": list([]),
+    "GET /api/v1/transactions": list(transactions),
     "GET /api/v1/accounts/a1/reconciliations": list([]),
     "GET /api/v1/statement-profiles": { data: [PROFILE] },
     "GET /api/v1/statement-imports": list([detail("committed").import]),
@@ -192,6 +192,38 @@ describe("statement import", () => {
     expect(
       await screen.findByLabelText("Split by item for 2026-11-05 AMAZON EU 405-1"),
     ).toBeChecked();
+  });
+
+  it("links an unmatched line to a transaction picked by hand", async () => {
+    const split = {
+      id: "s7",
+      date: "2026-11-02",
+      description: "Glovo dinner",
+      amount: "1.50",
+      currency: "EUR",
+      source_account_id: "a1",
+      destination_account_id: "x1",
+    };
+    const seen = api(true, [{ id: "g7", splits: [split] }]);
+    renderApp("/statement-imports/i1");
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole("button", { name: "Link 2026-11-05 Line 1 to a transaction" }),
+    );
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Link 2026-11-05 Line 1 to 2026-11-02 Glovo dinner",
+      }),
+    );
+    await waitFor(() => expect(seen.some((r) => r.method === "PATCH")).toBe(true));
+    expect(await seen.find((r) => r.method === "PATCH")?.json()).toEqual({
+      action: "link",
+      split_id: "s7",
+    });
+    const search = seen.find((r) => r.url.includes("/api/v1/transactions?"));
+    const query = new URL(search?.url ?? "http://x").searchParams;
+    expect(query.get("amount_min")).toBe("1.50");
+    expect(query.get("account_id")).toBe("a1");
   });
 
   it("shows why a commit was refused, by row", async () => {

@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { Amount } from "@/components/Amount";
 import { ExpandableText } from "@/components/ExpandableText";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { Account } from "@/features/accounts/queries";
 import type { Line, LinePatch } from "./queries";
+import { LinkPicker } from "./LinkPicker";
 import { newCounterpartyName, proposalOf, statusLabel } from "./review-model";
 
 interface ReviewLinesProps {
@@ -90,6 +93,8 @@ export function ReviewLines({
   onChange,
 }: ReviewLinesProps) {
   const counterparties = accounts.filter((a) => a.id !== accountId && a.type !== "equity");
+  // The line whose link picker is open, one at a time.
+  const [picking, setPicking] = useState<number | null>(null);
   return (
     <ul className="divide-y rounded-md border text-sm">
       {lines.map((line) => (
@@ -104,6 +109,30 @@ export function ReviewLines({
               <span className="block text-xs text-muted-foreground">{line.reason}</span>
             ) : null}
             <ProposalControls line={line} editable={editable} onChange={onChange} />
+            {editable && picking === line.position ? (
+              <LinkPicker
+                line={line}
+                lines={lines}
+                accountId={accountId}
+                currency={currency}
+                onLink={(splitId) => {
+                  onChange(line.position, { action: "link", split_id: splitId });
+                  setPicking(null);
+                }}
+                onClose={() => setPicking(null)}
+              />
+            ) : null}
+            {editable && picking !== line.position ? (
+              <Button
+                variant="link"
+                size="sm"
+                className="flex h-auto p-0 text-xs"
+                aria-label={`Link ${line.booked_date} ${line.description} to a transaction`}
+                onClick={() => setPicking(line.position)}
+              >
+                {line.split_id ? "Link to another transaction…" : "Link to a transaction…"}
+              </Button>
+            ) : null}
             {line.parts.length > 0 ? (
               <span className="block text-xs text-muted-foreground">
                 {line.parts.map((p) => `${p.column}: ${p.amount}`).join(", ")}
