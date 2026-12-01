@@ -23,6 +23,7 @@ import { membersQuery } from "@/features/auth/queries";
 import { ReconciliationHistory } from "@/features/reconciliations/ReconciliationHistory";
 import { categoriesQuery } from "@/features/categories/queries";
 import { CreditCardPanel } from "@/features/credit-cards/CreditCardPanel";
+import { MealVoucherPanel } from "@/features/meal-vouchers/MealVoucherPanel";
 import { byId } from "@/features/shared/lookup";
 import { pageCount } from "@/features/shared/pagination";
 import { StatementImportsHistory } from "@/features/statements/StatementImportsHistory";
@@ -186,6 +187,9 @@ export function AccountDetailPage() {
       </dl>
       {data.type === "asset" && data.asset_role === "credit_card" ? (
         <CreditCardPanel card={data} />
+      ) : null}
+      {data.type === "asset" && data.asset_role !== "credit_card" ? (
+        <MealVoucherPanel account={data} />
       ) : null}
       {canReconcile ? <ReconciliationHistory accountId={accountId} /> : null}
       {canReconcile ? <StatementImportsHistory accountId={accountId} /> : null}

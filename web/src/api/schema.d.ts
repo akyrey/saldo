@@ -212,6 +212,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/accounts/{id}/meal-vouchers": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The meal voucher plan of an account. */
+    get: operations["get_voucher_plan"];
+    /**
+     * Creates (201) or replaces (200) the meal voucher plan of an asset
+     *     account. From then on, a new withdrawal from it is split: the vouchers
+     *     pay as much as they can (within the cap and the vouchers left on the
+     *     account), the rest account pays the rest.
+     */
+    put: operations["put_voucher_plan"];
+    post?: never;
+    /** Removes the plan; transactions already split stay as they are. */
+    delete: operations["delete_voucher_plan"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/accounts/{id}/reconciliations": {
     parameters: {
       query?: never;
@@ -4097,6 +4121,30 @@ export interface components {
       }[];
     };
     /** @description A single result. */
+    Data_VoucherPlanView: {
+      /** @description A voucher plan, as the API returns it and as plan events carry it. */
+      data: {
+        /** @description The voucher account. */
+        account_id: string;
+        /**
+         * @description `true` when the voucher account is kept in another currency than the
+         *     values (e.g. `TKT`): its amounts are numbers of vouchers and the
+         *     value paid is the foreign amount. `false` when it holds money.
+         */
+        counts_vouchers: boolean;
+        created_at: string;
+        /** @description The currency of the voucher values and of the rest. */
+        currency: string;
+        /** @description Voucher values, smallest first, as decimal strings. */
+        face_values: string[];
+        /** Format: int32 */
+        max_per_payment?: number | null;
+        /** @description The account that pays the rest. */
+        remainder_account_id: string;
+        updated_at: string;
+      };
+    };
+    /** @description A single result. */
     Data_WebhookView: {
       /** @description An endpoint as the API returns it. Never contains the secret. */
       data: {
@@ -4307,6 +4355,8 @@ export interface components {
       transactions: components["schemas"]["TransactionGroupView"][];
       /** Format: int32 */
       version: number;
+      /** @description Meal voucher plans (2026-12-01). */
+      voucher_plans: components["schemas"]["VoucherPlanView"][];
     };
     /** @description One import mapping (`external_refs`), so re-imports keep working after a restore. */
     ExternalRefView: {
@@ -5907,6 +5957,45 @@ export interface components {
        */
       public_key?: string | null;
     };
+    VoucherPlanRequest: {
+      /**
+       * @description Voucher values as decimal strings in the rest account's currency,
+       *     e.g. `["8.00", "10.00"]`; at least one, at most ten.
+       */
+      face_values: string[];
+      /**
+       * Format: int64
+       * @description The most vouchers one payment may use; omit or null for no cap.
+       */
+      max_per_payment?: number | null;
+      /**
+       * Format: uuid
+       * @description An active asset account, not the voucher account: it pays what the
+       *     vouchers do not cover.
+       */
+      remainder_account_id: string;
+    };
+    /** @description A voucher plan, as the API returns it and as plan events carry it. */
+    VoucherPlanView: {
+      /** @description The voucher account. */
+      account_id: string;
+      /**
+       * @description `true` when the voucher account is kept in another currency than the
+       *     values (e.g. `TKT`): its amounts are numbers of vouchers and the
+       *     value paid is the foreign amount. `false` when it holds money.
+       */
+      counts_vouchers: boolean;
+      created_at: string;
+      /** @description The currency of the voucher values and of the rest. */
+      currency: string;
+      /** @description Voucher values, smallest first, as decimal strings. */
+      face_values: string[];
+      /** Format: int32 */
+      max_per_payment?: number | null;
+      /** @description The account that pays the rest. */
+      remainder_account_id: string;
+      updated_at: string;
+    };
     WebhookPatch: {
       /** @description `true` re-enables a deactivated endpoint and clears its failure count. */
       active?: boolean | null;
@@ -6626,6 +6715,111 @@ export interface operations {
         };
       };
       422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  get_voucher_plan: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Data_VoucherPlanView"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  put_voucher_plan: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["VoucherPlanRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Data_VoucherPlanView"];
+        };
+      };
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Data_VoucherPlanView"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  delete_voucher_plan: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      404: {
         headers: {
           [name: string]: unknown;
         };

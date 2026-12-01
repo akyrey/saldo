@@ -78,6 +78,7 @@ const KEYS: Record<string, QueryKey[]> = {
   ],
   credit_card_plan: [["credit-cards"]],
   credit_card_move: [["credit-cards"]],
+  voucher_plan: [["meal-vouchers"]],
 };
 
 /** The keys an entity type affects, or `"all"` when we do not know it. */
