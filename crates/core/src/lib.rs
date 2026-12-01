@@ -97,6 +97,7 @@ pub mod safe_to_spend;
 pub mod subscriptions;
 pub mod transaction;
 pub mod validation;
+pub mod vouchers;
 
 #[cfg(test)]
 mod test_support;
