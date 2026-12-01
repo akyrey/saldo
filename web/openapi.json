@@ -1129,6 +1129,166 @@
         ]
       }
     },
+    "/api/v1/accounts/{id}/meal-vouchers": {
+      "get": {
+        "tags": [
+          "meal-vouchers"
+        ],
+        "summary": "The meal voucher plan of an account.",
+        "operationId": "get_voucher_plan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_VoucherPlanView"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "meal-vouchers"
+        ],
+        "summary": "Creates (201) or replaces (200) the meal voucher plan of an asset\naccount. From then on, a new withdrawal from it is split: the vouchers\npay as much as they can (within the cap and the vouchers left on the\naccount), the rest account pays the rest.",
+        "operationId": "put_voucher_plan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoucherPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_VoucherPlanView"
+                }
+              }
+            }
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_VoucherPlanView"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "meal-vouchers"
+        ],
+        "summary": "Removes the plan; transactions already split stay as they are.",
+        "operationId": "delete_voucher_plan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/accounts/{id}/reconciliations": {
       "get": {
         "tags": [
@@ -16303,6 +16463,67 @@
           }
         }
       },
+      "Data_VoucherPlanView": {
+        "type": "object",
+        "description": "A single result.",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A voucher plan, as the API returns it and as plan events carry it.",
+            "required": [
+              "account_id",
+              "remainder_account_id",
+              "currency",
+              "face_values",
+              "counts_vouchers",
+              "created_at",
+              "updated_at"
+            ],
+            "properties": {
+              "account_id": {
+                "type": "string",
+                "description": "The voucher account."
+              },
+              "counts_vouchers": {
+                "type": "boolean",
+                "description": "`true` when the voucher account is kept in another currency than the\nvalues (e.g. `TKT`): its amounts are numbers of vouchers and the\nvalue paid is the foreign amount. `false` when it holds money."
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string",
+                "description": "The currency of the voucher values and of the rest."
+              },
+              "face_values": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Voucher values, smallest first, as decimal strings."
+              },
+              "max_per_payment": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32",
+                "minimum": 0
+              },
+              "remainder_account_id": {
+                "type": "string",
+                "description": "The account that pays the rest."
+              },
+              "updated_at": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
       "Data_WebhookView": {
         "type": "object",
         "description": "A single result.",
@@ -16812,7 +17033,8 @@
           "statement_profiles",
           "source_documents",
           "source_rows",
-          "source_matches"
+          "source_matches",
+          "voucher_plans"
         ],
         "properties": {
           "accounts": {
@@ -17008,6 +17230,13 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          },
+          "voucher_plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VoucherPlanView"
+            },
+            "description": "Meal voucher plans (2026-12-01)."
           }
         }
       },
@@ -22267,6 +22496,87 @@
               "null"
             ],
             "description": "The base64url key for `pushManager.subscribe`; `null` when the server\nhas no `SALDO_VAPID_PRIVATE_KEY` (Web Push is off)."
+          }
+        }
+      },
+      "VoucherPlanRequest": {
+        "type": "object",
+        "required": [
+          "face_values",
+          "remainder_account_id"
+        ],
+        "properties": {
+          "face_values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Voucher values as decimal strings in the rest account's currency,\ne.g. `[\"8.00\", \"10.00\"]`; at least one, at most ten."
+          },
+          "max_per_payment": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The most vouchers one payment may use; omit or null for no cap."
+          },
+          "remainder_account_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "An active asset account, not the voucher account: it pays what the\nvouchers do not cover."
+          }
+        }
+      },
+      "VoucherPlanView": {
+        "type": "object",
+        "description": "A voucher plan, as the API returns it and as plan events carry it.",
+        "required": [
+          "account_id",
+          "remainder_account_id",
+          "currency",
+          "face_values",
+          "counts_vouchers",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "description": "The voucher account."
+          },
+          "counts_vouchers": {
+            "type": "boolean",
+            "description": "`true` when the voucher account is kept in another currency than the\nvalues (e.g. `TKT`): its amounts are numbers of vouchers and the\nvalue paid is the foreign amount. `false` when it holds money."
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The currency of the voucher values and of the rest."
+          },
+          "face_values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Voucher values, smallest first, as decimal strings."
+          },
+          "max_per_payment": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "remainder_account_id": {
+            "type": "string",
+            "description": "The account that pays the rest."
+          },
+          "updated_at": {
+            "type": "string"
           }
         }
       },

@@ -34,6 +34,7 @@ pub mod subscriptions;
 pub mod tags;
 pub mod templates;
 pub mod transactions;
+pub mod vouchers;
 pub mod webhooks;
 
 use saldo_app::error::AppError;
@@ -79,6 +80,7 @@ pub fn api_router() -> OpenApiRouter<AppState> {
         .merge(statement_imports::router())
         .merge(sources::router())
         .merge(enrichment::router())
+        .merge(vouchers::router())
 }
 
 /// Checks `page` and `per_page` from a query string.
