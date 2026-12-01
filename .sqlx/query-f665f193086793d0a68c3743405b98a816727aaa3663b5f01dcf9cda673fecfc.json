@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT account_id AS \"account_id!\", remainder_account_id, face_values,\n                  max_per_payment, created_at, updated_at\n           FROM voucher_plans WHERE household_id = ? AND account_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "account_id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "voucher_plans",
+            "name": "account_id"
+          }
+        }
+      },
+      {
+        "name": "remainder_account_id",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "voucher_plans",
+            "name": "remainder_account_id"
+          }
+        }
+      },
+      {
+        "name": "face_values",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "voucher_plans",
+            "name": "face_values"
+          }
+        }
+      },
+      {
+        "name": "max_per_payment",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "voucher_plans",
+            "name": "max_per_payment"
+          }
+        }
+      },
+      {
+        "name": "created_at",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "voucher_plans",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "name": "updated_at",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "voucher_plans",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "f665f193086793d0a68c3743405b98a816727aaa3663b5f01dcf9cda673fecfc"
+}

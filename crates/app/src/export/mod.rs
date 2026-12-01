@@ -37,6 +37,7 @@ use crate::subscriptions::{self, SubscriptionDismissalView};
 use crate::tags::{self, TagView};
 use crate::templates::{self, TransactionTemplateView};
 use crate::transactions::{self, TransactionGroupView};
+use crate::vouchers::{self, VoucherPlanView};
 
 pub const FORMAT: &str = "saldo-export";
 pub const VERSION: u32 = 1;
@@ -100,6 +101,8 @@ pub struct ExportDocument {
     pub source_rows: Vec<SourceRowView>,
     /// Which rows explain which booked splits.
     pub source_matches: Vec<SourceMatchView>,
+    /// Meal voucher plans (2026-12-01).
+    pub voucher_plans: Vec<VoucherPlanView>,
 }
 
 #[derive(Clone)]
@@ -168,6 +171,7 @@ impl ExportService {
             source_documents,
             source_rows,
             source_matches,
+            voucher_plans: vouchers::all_in(&mut tx, ctx).await?,
         };
         tx.rollback().await?;
         Ok(document)

@@ -40,6 +40,7 @@ pub mod subscriptions;
 pub mod tags;
 pub mod templates;
 pub mod transactions;
+pub mod vouchers;
 pub mod webhooks;
 
 use std::path::PathBuf;
@@ -74,6 +75,7 @@ use crate::subscriptions::SubscriptionService;
 use crate::tags::TagService;
 use crate::templates::TemplateService;
 use crate::transactions::TransactionService;
+use crate::vouchers::VoucherService;
 use crate::webhooks::WebhookService;
 
 /// The entry point: one value holding every service. Built once at startup
@@ -111,6 +113,7 @@ pub struct App {
     pub snapshots: SnapshotService,
     pub statements: StatementService,
     pub sources: SourceService,
+    pub vouchers: VoucherService,
 }
 
 impl App {
@@ -138,6 +141,7 @@ impl App {
             accounts,
             attachments,
             credit_cards: CreditCardService::new(pool.clone(), clock.clone(), transactions.clone()),
+            vouchers: VoucherService::new(pool.clone(), clock.clone()),
             reconciliations: ReconciliationService::new(
                 pool.clone(),
                 clock.clone(),

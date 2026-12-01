@@ -16,7 +16,7 @@ use crate::error::AppError;
 use crate::events::{NewEvent, append_event};
 use crate::page::{Page, PageRequest};
 use crate::scope::Scope;
-use crate::{credit_cards, currencies, identity};
+use crate::{credit_cards, currencies, identity, vouchers};
 
 pub(crate) use input::core_account;
 use input::{ALL_TYPES, CREATABLE_TYPES, apply_update, check_row, parse_virtual_balance};
@@ -206,7 +206,10 @@ impl AccountService {
             false,
         )
         .await?;
-        if let Some(message) = plan_conflict {
+        let voucher_conflict =
+            vouchers::account_change_conflict(&mut *conn, &row.household_id, &row.id, false)
+                .await?;
+        if let Some(message) = plan_conflict.or(voucher_conflict) {
             return Err(AppError::Conflict(message.to_string()));
         }
         repo::delete(&mut *conn, &row.household_id, &row.id).await?;
@@ -323,7 +326,8 @@ async fn list_rows(
 
 /// An account with a credit card plan must stay a credit card in the same
 /// currency; an account that pays one must stay an active asset account in
-/// the same currency.
+/// the same currency. An account that pays the rest of a meal voucher plan
+/// must stay active.
 async fn check_credit_card_plans(
     conn: &mut SqliteConnection,
     before: &AccountRow,
@@ -334,7 +338,7 @@ async fn check_credit_card_plans(
     let can_be_card =
         is_asset && after.asset_role.as_deref() == Some("credit_card") && same_currency;
     let can_pay = is_asset && after.active && same_currency;
-    let conflict = credit_cards::account_change_conflict(
+    let card_conflict = credit_cards::account_change_conflict(
         conn,
         &after.household_id,
         &after.id,
@@ -342,7 +346,10 @@ async fn check_credit_card_plans(
         can_pay,
     )
     .await?;
-    match conflict {
+    let voucher_conflict =
+        vouchers::account_change_conflict(conn, &after.household_id, &after.id, after.active)
+            .await?;
+    match card_conflict.or(voucher_conflict) {
         Some(message) => Err(AppError::Conflict(message.to_string())),
         None => Ok(()),
     }

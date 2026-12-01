@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO voucher_plans (account_id, household_id, remainder_account_id,\n            face_values, max_per_payment, created_at, updated_at)\n         VALUES (?, ?, ?, ?, ?, ?, ?)\n         ON CONFLICT (account_id) DO UPDATE SET\n            remainder_account_id = excluded.remainder_account_id,\n            face_values = excluded.face_values,\n            max_per_payment = excluded.max_per_payment,\n            updated_at = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "bd165549fc844a1fe27b7e29fb7d828eefbb9848126d11ad2817d9d4d7cae9b3"
+}

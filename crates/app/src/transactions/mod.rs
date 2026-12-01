@@ -78,6 +78,11 @@ impl TransactionService {
 
     /// Validates through `saldo-core`, writes the group, its splits and tags,
     /// and appends `transaction.created`, all in one database transaction.
+    ///
+    /// This is the entry point for transactions a person enters, so it also
+    /// splits withdrawals from a meal voucher account into vouchers and the
+    /// rest ([`crate::vouchers`]); imports call [`Self::create_in`] and keep
+    /// what they copy.
     pub async fn create(
         &self,
         ctx: &HouseholdCtx,
@@ -85,6 +90,7 @@ impl TransactionService {
         input: TransactionInput,
     ) -> Result<TransactionGroupView, AppError> {
         let mut tx = crate::db::begin(&self.pool).await?;
+        let input = crate::vouchers::expand(&mut tx, ctx, input).await?;
         let result = self.create_in(&mut tx, ctx, origin, input).await?;
         tx.commit().await?;
         Ok(result)

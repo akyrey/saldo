@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM voucher_plans WHERE household_id = ? AND account_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "7be3cf9c2db4129ff07ac0961c0dbee6fea29b9c81f2e0852ea774f00fc7f23d"
+}
