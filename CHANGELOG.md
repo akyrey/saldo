@@ -4,6 +4,13 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-01
+
+### Added
+
+- Meal vouchers: an asset account can have a voucher plan with the voucher values (such as 8.00 and 10.00), the account that pays the rest (such as Satispay) and an optional most vouchers per payment. Each new payment from the account is split on its own: the vouchers cover as much as they can, never more than the account holds, and the rest account pays the remainder in the same transaction. A voucher account kept in its own currency (such as `TKT`) counts vouchers: enter the price as the foreign amount. Set it up from "Set up meal vouchers" on the account's page. Imported and edited transactions are not split.
+- Exports: the JSON export and the CSV zip include the voucher plans.
+
 ## [0.14.3] - 2026-11-29
 
 ### Added
