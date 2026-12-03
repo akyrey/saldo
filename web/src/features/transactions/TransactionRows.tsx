@@ -19,6 +19,29 @@ export interface RowContext {
   /** On an account's page, money leaving that account shows as negative. */
   perspectiveAccountId?: string;
   today: string;
+  /** Present while selecting for a bulk edit: a checkbox per group. */
+  selection?: Selection;
+}
+
+export interface Selection {
+  selected: ReadonlySet<string>;
+  onToggle: (groupId: string) => void;
+}
+
+/** The group's checkbox in select mode; nothing otherwise. */
+function SelectBox({ group, ctx }: { group: TransactionGroup; ctx: RowContext }) {
+  if (!ctx.selection) return null;
+  const { selected, onToggle } = ctx.selection;
+  const [first] = group.splits;
+  return (
+    <input
+      type="checkbox"
+      className="mr-2 size-4 align-middle accent-primary"
+      aria-label={`Select ${group.title ?? first?.description ?? "transaction"}`}
+      checked={selected.has(group.id)}
+      onChange={() => onToggle(group.id)}
+    />
+  );
 }
 
 /** Net totals per currency, one per line. */
@@ -159,6 +182,7 @@ export function GroupRows({ group, date, future, ctx }: GroupRowsProps) {
     return (
       <TableRow {...rowProps} className={cn(future && FUTURE_ROW)}>
         <DescriptionCell split={first} ctx={ctx} className="pl-4">
+          <SelectBox group={group} ctx={ctx} />
           <EditableText groupId={group.id}>{first.description}</EditableText>
         </DescriptionCell>
         <SplitCells split={first} ctx={ctx} />
@@ -170,6 +194,7 @@ export function GroupRows({ group, date, future, ctx }: GroupRowsProps) {
     <>
       <TableRow {...rowProps} className={cn(future && FUTURE_ROW)}>
         <TableCell className="pl-4 font-medium">
+          <SelectBox group={group} ctx={ctx} />
           <EditableText groupId={group.id}>{group.title ?? first.description}</EditableText>{" "}
           <span className="text-xs font-normal whitespace-nowrap text-muted-foreground">
             ({group.splits.length} splits)
