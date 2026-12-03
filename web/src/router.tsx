@@ -317,6 +317,15 @@ const enrichRoute = createRoute({
   component: lazyRouteComponent(() => import("@/features/statements/EnrichPage"), "EnrichPage"),
 });
 
+const attentionRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "attention",
+  component: lazyRouteComponent(
+    () => import("@/features/attention/AttentionPage"),
+    "AttentionPage",
+  ),
+});
+
 const sourcesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "sources",
@@ -396,6 +405,7 @@ const routeTree = rootRoute.addChildren([
   loginRoute,
   appRoute.addChildren([
     indexRoute,
+    attentionRoute,
     accountsRoute,
     newAccountRoute,
     accountRoute,

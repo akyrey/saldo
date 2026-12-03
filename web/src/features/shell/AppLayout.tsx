@@ -3,6 +3,7 @@ import { Link, Outlet, useNavigate, useRouteContext } from "@tanstack/react-rout
 import { Bell, LogOut } from "lucide-react";
 import { api, call } from "@/api/client";
 import { Button } from "@/components/ui/button";
+import { AttentionLink } from "@/features/attention/AttentionLink";
 import { CommandCenter } from "@/features/commands/CommandCenter";
 import { useLiveEvents } from "@/features/live/useLiveEvents";
 import { UpdateBanner } from "@/features/updates/UpdateBanner";
@@ -58,6 +59,7 @@ export function AppLayout() {
             </span>
             <ScopeSwitch currentUserId={me.user.id} />
             <CommandCenter />
+            <AttentionLink />
             <Button variant="ghost" size="icon" asChild>
               <Link to="/settings/notifications" aria-label="Notifications" title="Notifications">
                 <Bell />
