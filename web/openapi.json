@@ -1739,6 +1739,54 @@
         ]
       }
     },
+    "/api/v1/attention": {
+      "get": {
+        "tags": [
+          "attention"
+        ],
+        "summary": "Uncategorised transactions of the last 90 days, overdue bills, statement\nimports left in draft and accounts not reconciled for 45 days.",
+        "operationId": "get_attention",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "description": "`household` (default), `mine` or `user:<id>`; filters by account\nowner (bills are always listed).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_AttentionView"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
@@ -9239,6 +9287,118 @@
         ]
       }
     },
+    "/api/v1/transactions/bulk-delete": {
+      "post": {
+        "tags": [
+          "transactions"
+        ],
+        "summary": "Deletes every named group with its attachments, all or nothing.",
+        "operationId": "bulk_delete_transactions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkDeleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_BulkDeleteView"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/transactions/bulk-update": {
+      "post": {
+        "tags": [
+          "transactions"
+        ],
+        "summary": "Applies one change to every named group in one transaction: all or\nnothing. Each changed group appends `transaction.updated` and runs the\nrules, like an edit by hand; groups that already match are not saved.",
+        "operationId": "bulk_update_transactions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_BulkUpdateView"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/transactions/{id}": {
       "get": {
         "tags": [
@@ -10396,6 +10556,44 @@
           }
         }
       },
+      "AttentionView": {
+        "type": "object",
+        "required": [
+          "total",
+          "uncategorised",
+          "overdue_bills",
+          "statement_drafts",
+          "stale_reconciliations"
+        ],
+        "properties": {
+          "overdue_bills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverdueBillView"
+            }
+          },
+          "stale_reconciliations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaleReconciliationView"
+            }
+          },
+          "statement_drafts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementDraftView"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The sum of the four counts, for a badge."
+          },
+          "uncategorised": {
+            "$ref": "#/components/schemas/UncategorisedView"
+          }
+        }
+      },
       "AuthMethods": {
         "type": "object",
         "required": [
@@ -11135,6 +11333,103 @@
           },
           "updated_at": {
             "type": "string"
+          }
+        }
+      },
+      "BulkDeleteRequest": {
+        "type": "object",
+        "required": [
+          "group_ids"
+        ],
+        "properties": {
+          "group_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "1 to 200 group IDs, none repeated."
+          }
+        }
+      },
+      "BulkDeleteView": {
+        "type": "object",
+        "required": [
+          "deleted"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "BulkUpdateRequest": {
+        "type": "object",
+        "description": "The same change on many groups (Phase 14). A field left out is kept;\n`null` clears it.",
+        "required": [
+          "group_ids"
+        ],
+        "properties": {
+          "add_tag_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "budget_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Set on withdrawal splits only; `null` clears it."
+          },
+          "category_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Set on every split; `null` clears it."
+          },
+          "group_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "1 to 200 group IDs, none repeated."
+          },
+          "remove_tag_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "BulkUpdateView": {
+        "type": "object",
+        "description": "What a bulk update did.",
+        "required": [
+          "updated",
+          "unchanged"
+        ],
+        "properties": {
+          "unchanged": {
+            "type": "integer",
+            "description": "How many named groups already matched the change and were not saved.",
+            "minimum": 0
+          },
+          "updated": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransactionGroupView"
+            },
+            "description": "The groups that changed, as saved (after rules ran), in request order."
           }
         }
       },
@@ -12643,6 +12938,53 @@
           }
         }
       },
+      "Data_AttentionView": {
+        "type": "object",
+        "description": "A single result.",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "total",
+              "uncategorised",
+              "overdue_bills",
+              "statement_drafts",
+              "stale_reconciliations"
+            ],
+            "properties": {
+              "overdue_bills": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/OverdueBillView"
+                }
+              },
+              "stale_reconciliations": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/StaleReconciliationView"
+                }
+              },
+              "statement_drafts": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/StatementDraftView"
+                }
+              },
+              "total": {
+                "type": "integer",
+                "format": "int64",
+                "description": "The sum of the four counts, for a badge."
+              },
+              "uncategorised": {
+                "$ref": "#/components/schemas/UncategorisedView"
+              }
+            }
+          }
+        }
+      },
       "Data_AuthMethods": {
         "type": "object",
         "description": "A single result.",
@@ -13117,6 +13459,58 @@
               },
               "updated_at": {
                 "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "Data_BulkDeleteView": {
+        "type": "object",
+        "description": "A single result.",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "deleted"
+            ],
+            "properties": {
+              "deleted": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      },
+      "Data_BulkUpdateView": {
+        "type": "object",
+        "description": "A single result.",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What a bulk update did.",
+            "required": [
+              "updated",
+              "unchanged"
+            ],
+            "properties": {
+              "unchanged": {
+                "type": "integer",
+                "description": "How many named groups already matched the change and were not saved.",
+                "minimum": 0
+              },
+              "updated": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TransactionGroupView"
+                },
+                "description": "The groups that changed, as saved (after rules ran), in request order."
               }
             }
           }
@@ -19702,6 +20096,41 @@
           }
         }
       },
+      "OverdueBillView": {
+        "type": "object",
+        "required": [
+          "bill_id",
+          "name",
+          "period_id",
+          "due_date",
+          "amount_min",
+          "amount_max",
+          "currency"
+        ],
+        "properties": {
+          "amount_max": {
+            "type": "string"
+          },
+          "amount_min": {
+            "type": "string"
+          },
+          "bill_id": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "due_date": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "period_id": {
+            "type": "string"
+          }
+        }
+      },
       "PartView": {
         "type": "object",
         "description": "One part of a line paid from another account (brief decision 13).",
@@ -21627,6 +22056,62 @@
           }
         }
       },
+      "StaleReconciliationView": {
+        "type": "object",
+        "required": [
+          "account_id",
+          "account_name",
+          "last_statement_date",
+          "days_since"
+        ],
+        "properties": {
+          "account_id": {
+            "type": "string"
+          },
+          "account_name": {
+            "type": "string"
+          },
+          "days_since": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last_statement_date": {
+            "type": "string"
+          }
+        }
+      },
+      "StatementDraftView": {
+        "type": "object",
+        "required": [
+          "id",
+          "account_id",
+          "account_name",
+          "filename",
+          "created_at",
+          "line_count"
+        ],
+        "properties": {
+          "account_id": {
+            "type": "string"
+          },
+          "account_name": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "line_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "SubscriptionCandidateView": {
         "type": "object",
         "description": "A repeating payment that could become a bill.",
@@ -22409,6 +22894,27 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "UncategorisedView": {
+        "type": "object",
+        "description": "Withdrawals and deposits without a category dated `from` to `to`.",
+        "required": [
+          "count",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
           }
         }
       },

@@ -7,7 +7,8 @@ use chrono::NaiveDate;
 use saldo_app::ctx::Origin;
 use saldo_app::error::AppError;
 use saldo_app::transactions::{
-    SplitInput, TransactionFilter, TransactionGroupView, TransactionInput,
+    BulkUpdate, BulkUpdateView, SplitInput, TransactionFilter, TransactionGroupView,
+    TransactionInput,
 };
 use saldo_core::{AccountId, BillId, BudgetId, CategoryId, GroupId, SplitId, TagId};
 use serde::Deserialize;
@@ -17,7 +18,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 use uuid::Uuid;
 
-use super::{page, scope};
+use super::{double_option, page, scope};
 use crate::auth::Auth;
 use crate::envelope::{Data, List};
 use crate::error::{ApiError, ErrorEnvelope};
@@ -32,6 +33,8 @@ pub fn router() -> OpenApiRouter<AppState> {
             replace_transaction,
             delete_transaction
         ))
+        .routes(routes!(bulk_update_transactions))
+        .routes(routes!(bulk_delete_transactions))
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
@@ -280,4 +283,79 @@ pub async fn delete_transaction(
         .delete(&auth.ctx, Origin::Api, GroupId(id))
         .await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// The same change on many groups (Phase 14). A field left out is kept;
+/// `null` clears it.
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct BulkUpdateRequest {
+    /// 1 to 200 group IDs, none repeated.
+    pub group_ids: Vec<Uuid>,
+    /// Set on every split; `null` clears it.
+    #[serde(default, deserialize_with = "double_option")]
+    #[schema(value_type = Option<Uuid>)]
+    pub category_id: Option<Option<Uuid>>,
+    /// Set on withdrawal splits only; `null` clears it.
+    #[serde(default, deserialize_with = "double_option")]
+    #[schema(value_type = Option<Uuid>)]
+    pub budget_id: Option<Option<Uuid>>,
+    #[serde(default)]
+    pub add_tag_ids: Vec<Uuid>,
+    #[serde(default)]
+    pub remove_tag_ids: Vec<Uuid>,
+}
+
+/// Applies one change to every named group in one transaction: all or
+/// nothing. Each changed group appends `transaction.updated` and runs the
+/// rules, like an edit by hand; groups that already match are not saved.
+#[utoipa::path(post, path = "/transactions/bulk-update", tag = "transactions", request_body = BulkUpdateRequest,
+    responses((status = 200, body = Data<BulkUpdateView>), (status = 404, body = ErrorEnvelope), (status = 422, body = ErrorEnvelope)),
+    security(("bearer" = []), ("cookie" = [])))]
+pub async fn bulk_update_transactions(
+    State(state): State<AppState>,
+    Auth(auth): Auth,
+    ApiJson(body): ApiJson<BulkUpdateRequest>,
+) -> Result<Json<Data<BulkUpdateView>>, ApiError> {
+    let update = BulkUpdate {
+        group_ids: body.group_ids.into_iter().map(GroupId).collect(),
+        category: body.category_id.map(|c| c.map(CategoryId)),
+        budget: body.budget_id.map(|b| b.map(BudgetId)),
+        add_tags: body.add_tag_ids.into_iter().map(TagId).collect(),
+        remove_tags: body.remove_tag_ids.into_iter().map(TagId).collect(),
+    };
+    let view = state
+        .app
+        .transactions
+        .bulk_update(&auth.ctx, Origin::Api, update)
+        .await?;
+    Ok(Json(Data::new(view)))
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct BulkDeleteRequest {
+    /// 1 to 200 group IDs, none repeated.
+    pub group_ids: Vec<Uuid>,
+}
+
+#[derive(Debug, serde::Serialize, ToSchema)]
+pub struct BulkDeleteView {
+    pub deleted: usize,
+}
+
+/// Deletes every named group with its attachments, all or nothing.
+#[utoipa::path(post, path = "/transactions/bulk-delete", tag = "transactions", request_body = BulkDeleteRequest,
+    responses((status = 200, body = Data<BulkDeleteView>), (status = 404, body = ErrorEnvelope), (status = 422, body = ErrorEnvelope)),
+    security(("bearer" = []), ("cookie" = [])))]
+pub async fn bulk_delete_transactions(
+    State(state): State<AppState>,
+    Auth(auth): Auth,
+    ApiJson(body): ApiJson<BulkDeleteRequest>,
+) -> Result<Json<Data<BulkDeleteView>>, ApiError> {
+    let ids: Vec<GroupId> = body.group_ids.into_iter().map(GroupId).collect();
+    let deleted = state
+        .app
+        .transactions
+        .bulk_delete(&auth.ctx, Origin::Api, &ids)
+        .await?;
+    Ok(Json(Data::new(BulkDeleteView { deleted })))
 }

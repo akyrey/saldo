@@ -331,6 +331,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/attention": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Uncategorised transactions of the last 90 days, overdue bills, statement
+     *     imports left in draft and accounts not reconciled for 45 days.
+     */
+    get: operations["get_attention"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/auth/login": {
     parameters: {
       query?: never;
@@ -2012,6 +2032,44 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/transactions/bulk-delete": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Deletes every named group with its attachments, all or nothing. */
+    post: operations["bulk_delete_transactions"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/transactions/bulk-update": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Applies one change to every named group in one transaction: all or
+     *     nothing. Each changed group appends `transaction.updated` and runs the
+     *     rules, like an edit by hand; groups that already match are not saved.
+     */
+    post: operations["bulk_update_transactions"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/transactions/{id}": {
     parameters: {
       query?: never;
@@ -2273,6 +2331,17 @@ export interface components {
       size_bytes: number;
       title?: string | null;
     };
+    AttentionView: {
+      overdue_bills: components["schemas"]["OverdueBillView"][];
+      stale_reconciliations: components["schemas"]["StaleReconciliationView"][];
+      statement_drafts: components["schemas"]["StatementDraftView"][];
+      /**
+       * Format: int64
+       * @description The sum of the four counts, for a badge.
+       */
+      total: number;
+      uncategorised: components["schemas"]["UncategorisedView"];
+    };
     AuthMethods: {
       oidc?: components["schemas"]["OidcMethod"] | null;
       /** @description Email and password login is allowed. */
@@ -2489,6 +2558,40 @@ export interface components {
       /** Format: int64 */
       sort_order: number;
       updated_at: string;
+    };
+    BulkDeleteRequest: {
+      /** @description 1 to 200 group IDs, none repeated. */
+      group_ids: string[];
+    };
+    BulkDeleteView: {
+      deleted: number;
+    };
+    /**
+     * @description The same change on many groups (Phase 14). A field left out is kept;
+     *     `null` clears it.
+     */
+    BulkUpdateRequest: {
+      add_tag_ids?: string[];
+      /**
+       * Format: uuid
+       * @description Set on withdrawal splits only; `null` clears it.
+       */
+      budget_id?: string | null;
+      /**
+       * Format: uuid
+       * @description Set on every split; `null` clears it.
+       */
+      category_id?: string | null;
+      /** @description 1 to 200 group IDs, none repeated. */
+      group_ids: string[];
+      remove_tag_ids?: string[];
+    };
+    /** @description What a bulk update did. */
+    BulkUpdateView: {
+      /** @description How many named groups already matched the change and were not saved. */
+      unchanged: number;
+      /** @description The groups that changed, as saved (after rules ran), in request order. */
+      updated: components["schemas"]["TransactionGroupView"][];
     };
     /** @description One month with the transactions that count toward it. */
     CardCycleDetailView: components["schemas"]["CardCycleView"] & {
@@ -2975,6 +3078,20 @@ export interface components {
       };
     };
     /** @description A single result. */
+    Data_AttentionView: {
+      data: {
+        overdue_bills: components["schemas"]["OverdueBillView"][];
+        stale_reconciliations: components["schemas"]["StaleReconciliationView"][];
+        statement_drafts: components["schemas"]["StatementDraftView"][];
+        /**
+         * Format: int64
+         * @description The sum of the four counts, for a badge.
+         */
+        total: number;
+        uncategorised: components["schemas"]["UncategorisedView"];
+      };
+    };
+    /** @description A single result. */
     Data_AuthMethods: {
       data: {
         oidc?: components["schemas"]["OidcMethod"] | null;
@@ -3125,6 +3242,22 @@ export interface components {
         /** Format: int64 */
         sort_order: number;
         updated_at: string;
+      };
+    };
+    /** @description A single result. */
+    Data_BulkDeleteView: {
+      data: {
+        deleted: number;
+      };
+    };
+    /** @description A single result. */
+    Data_BulkUpdateView: {
+      /** @description What a bulk update did. */
+      data: {
+        /** @description How many named groups already matched the change and were not saved. */
+        unchanged: number;
+        /** @description The groups that changed, as saved (after rules ran), in request order. */
+        updated: components["schemas"]["TransactionGroupView"][];
       };
     };
     /** @description A single result. */
@@ -5078,6 +5211,15 @@ export interface components {
       /** @description For the button: "Log in with <name>". */
       name: string;
     };
+    OverdueBillView: {
+      amount_max: string;
+      amount_min: string;
+      bill_id: string;
+      currency: string;
+      due_date: string;
+      name: string;
+      period_id: string;
+    };
     /** @description One part of a line paid from another account (brief decision 13). */
     PartView: {
       amount: string;
@@ -5701,6 +5843,22 @@ export interface components {
       tag_ids: string[];
       updated_at: string;
     };
+    StaleReconciliationView: {
+      account_id: string;
+      account_name: string;
+      /** Format: int64 */
+      days_since: number;
+      last_statement_date: string;
+    };
+    StatementDraftView: {
+      account_id: string;
+      account_name: string;
+      created_at: string;
+      filename: string;
+      id: string;
+      /** Format: int64 */
+      line_count: number;
+    };
     /** @description A repeating payment that could become a bill. */
     SubscriptionCandidateView: {
       /** @description The expense account paid. */
@@ -5925,6 +6083,13 @@ export interface components {
       kind: string;
       negate?: boolean;
       value?: string | null;
+    };
+    /** @description Withdrawals and deposits without a category dated `from` to `to`. */
+    UncategorisedView: {
+      /** Format: int64 */
+      count: number;
+      from: string;
+      to: string;
     };
     UnsupportedRow: {
       reason: string;
@@ -7098,6 +7263,39 @@ export interface operations {
         };
       };
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  get_attention: {
+    parameters: {
+      query?: {
+        /**
+         * @description `household` (default), `mine` or `user:<id>`; filters by account
+         *     owner (bills are always listed).
+         */
+        scope?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Data_AttentionView"];
+        };
+      };
+      422: {
         headers: {
           [name: string]: unknown;
         };
@@ -11815,6 +12013,84 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Data_TransactionGroupView"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  bulk_delete_transactions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BulkDeleteRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Data_BulkDeleteView"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  bulk_update_transactions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BulkUpdateRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Data_BulkUpdateView"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
         };
       };
       422: {
