@@ -4,6 +4,13 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+
+- Bulk edit: "Select" on the transaction list shows a checkbox per transaction and a bar to set or clear the category or budget, add or remove a tag, or delete the selected transactions at once (at most 200). Each change goes through the normal save, so rules run and every transaction keeps its own history.
+- Needs attention: a button in the header, with a count badge, opens a page listing transactions of the last 90 days without a category, overdue bills, statement imports left in draft, and accounts not reconciled for 45 days, each with a link to fix it.
+- Ask an AI assistant about your money: Saldo has a read-only MCP server at `/api/v1/mcp` for Claude Code and Claude Desktop. See `docs/MCP.md`.
+- Access tokens: More > Sessions creates, lists and revokes personal access tokens (for scripts and the MCP server).
+
 ## [0.15.0] - 2026-12-01
 
 ### Added
