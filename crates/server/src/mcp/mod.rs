@@ -19,7 +19,7 @@ mod transactions;
 use axum::Json;
 use axum::body::Bytes;
 use axum::extract::State;
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use saldo_app::ctx::HouseholdCtx;
 use serde_json::{Value, json};
@@ -47,12 +47,21 @@ first to learn today's date and the primary currency, and the list_* tools to fi
 pub async fn handle(
     State(state): State<AppState>,
     BearerAuth(auth): BearerAuth,
+    headers: HeaderMap,
     body: Bytes,
 ) -> Response {
+    if !origin_allowed(&headers, &state) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     let Ok(message) = serde_json::from_slice::<Value>(&body) else {
         return error_response(Value::Null, PARSE_ERROR, "body is not JSON");
     };
     let Some(method) = message.get("method").and_then(Value::as_str) else {
+        // A client's answer to a server request: this server sends none, so
+        // there is nothing to do with it.
+        if message.get("result").is_some() || message.get("error").is_some() {
+            return StatusCode::ACCEPTED.into_response();
+        }
         return error_response(id_of(&message), INVALID_REQUEST, "not a JSON-RPC request");
     };
     // A notification (no `id`), such as `notifications/initialized`, needs
@@ -129,6 +138,18 @@ async fn call_tool(
         }),
     };
     Ok(result)
+}
+
+/// The specification asks servers to check `Origin` against DNS rebinding.
+/// Assistants send none; a browser page may only come from Saldo itself or
+/// an allowed origin (the desktop app).
+fn origin_allowed(headers: &HeaderMap, state: &AppState) -> bool {
+    let Some(origin) = headers.get(header::ORIGIN) else {
+        return true;
+    };
+    let config = &state.config;
+    origin == config.public_origin.as_str()
+        || config.allowed_origins.iter().any(|o| origin == o.as_str())
 }
 
 fn id_of(message: &Value) -> Value {

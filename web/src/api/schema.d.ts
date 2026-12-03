@@ -2337,7 +2337,7 @@ export interface components {
       statement_drafts: components["schemas"]["StatementDraftView"][];
       /**
        * Format: int64
-       * @description The sum of the four counts, for a badge.
+       * @description The uncategorised count plus the length of each list, for a badge.
        */
       total: number;
       uncategorised: components["schemas"]["UncategorisedView"];
@@ -3085,7 +3085,7 @@ export interface components {
         statement_drafts: components["schemas"]["StatementDraftView"][];
         /**
          * Format: int64
-         * @description The sum of the four counts, for a badge.
+         * @description The uncategorised count plus the length of each list, for a badge.
          */
         total: number;
         uncategorised: components["schemas"]["UncategorisedView"];

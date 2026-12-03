@@ -35,6 +35,9 @@ export function TransactionsPage() {
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const pageIds = list.data?.data.map((g) => g.id) ?? [];
+  // Actions only ever touch rows on screen: a filter change, another page or
+  // a transaction deleted elsewhere drops it from what a bulk action sends.
+  const visibleSelected = pageIds.filter((id) => selected.has(id));
   const selection = selecting
     ? { selected, onToggle: (id: string) => setSelected((s) => toggled(s, id)) }
     : undefined;
@@ -86,7 +89,7 @@ export function TransactionsPage() {
       />
       {selecting ? (
         <BulkBar
-          selectedIds={[...selected]}
+          selectedIds={visibleSelected}
           categories={categories.data ?? []}
           budgets={budgets.data ?? []}
           tags={tags.data ?? []}

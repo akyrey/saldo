@@ -10587,7 +10587,7 @@
           "total": {
             "type": "integer",
             "format": "int64",
-            "description": "The sum of the four counts, for a badge."
+            "description": "The uncategorised count plus the length of each list, for a badge."
           },
           "uncategorised": {
             "$ref": "#/components/schemas/UncategorisedView"
@@ -12976,7 +12976,7 @@
               "total": {
                 "type": "integer",
                 "format": "int64",
-                "description": "The sum of the four counts, for a badge."
+                "description": "The uncategorised count plus the length of each list, for a badge."
               },
               "uncategorised": {
                 "$ref": "#/components/schemas/UncategorisedView"

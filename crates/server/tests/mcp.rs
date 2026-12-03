@@ -291,3 +291,46 @@ async fn only_bearer_tokens_get_in() {
     let stream = server.send(Method::GET, MCP, None, &cookie).await;
     assert_eq!(stream.status, StatusCode::METHOD_NOT_ALLOWED);
 }
+
+#[tokio::test]
+async fn foreign_origins_and_client_responses() {
+    let (server, bearer) = seeded().await;
+    let Auth::Bearer(token) = &bearer else {
+        unreachable!()
+    };
+    let ping = json!({ "jsonrpc": "2.0", "id": 1, "method": "ping" }).to_string();
+    let request = |origin: &str| {
+        axum::http::Request::post(MCP)
+            .header("authorization", format!("Bearer {token}"))
+            .header("content-type", "application/json")
+            .header("origin", origin)
+            .body(axum::body::Body::from(ping.clone()))
+            .unwrap()
+    };
+    let foreign = status_of(&server, request("https://evil.example")).await;
+    assert_eq!(foreign, StatusCode::FORBIDDEN);
+    let own = status_of(&server, request(ORIGIN)).await;
+    assert_eq!(own, StatusCode::OK);
+
+    let answer = rpc(
+        &server,
+        &bearer,
+        json!({ "jsonrpc": "2.0", "id": 5, "result": {} }),
+    )
+    .await;
+    assert_eq!(answer.status, StatusCode::ACCEPTED);
+}
+
+async fn status_of(
+    server: &TestServer,
+    request: axum::http::Request<axum::body::Body>,
+) -> StatusCode {
+    use tower::ServiceExt;
+    server
+        .router
+        .clone()
+        .oneshot(request)
+        .await
+        .unwrap()
+        .status()
+}

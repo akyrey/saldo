@@ -19,12 +19,13 @@ use crate::transactions::{TransactionFilter, TransactionService};
 pub const UNCATEGORISED_DAYS: u64 = 90;
 /// An account whose latest reconciliation is older than this is stale.
 pub const STALE_RECONCILIATION_DAYS: u64 = 45;
-/// The most rows one section lists (the counts stay exact).
+/// The most rows one section lists. Only the uncategorised count is exact;
+/// the other sections (and so `total`) stop at this many.
 const MAX_ROWS: i64 = 100;
 
 #[derive(Debug, Clone, PartialEq, Serialize, utoipa::ToSchema)]
 pub struct AttentionView {
-    /// The sum of the four counts, for a badge.
+    /// The uncategorised count plus the length of each list, for a badge.
     pub total: i64,
     pub uncategorised: UncategorisedView,
     pub overdue_bills: Vec<OverdueBillView>,
