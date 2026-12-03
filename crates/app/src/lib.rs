@@ -7,6 +7,7 @@
 pub mod accounts;
 pub mod alerts;
 pub mod attachments;
+pub mod attention;
 pub mod bills;
 pub mod budgets;
 pub mod categories;
@@ -50,6 +51,7 @@ use sqlx::SqlitePool;
 use crate::accounts::AccountService;
 use crate::alerts::AlertService;
 use crate::attachments::AttachmentService;
+use crate::attention::AttentionService;
 use crate::bills::BillService;
 use crate::budgets::BudgetService;
 use crate::categories::CategoryService;
@@ -107,6 +109,7 @@ pub struct App {
     pub reconciliations: ReconciliationService,
     pub saved_views: SavedViewService,
     pub alerts: AlertService,
+    pub attention: AttentionService,
     pub goals: GoalService,
     pub safe_to_spend: SafeToSpendService,
     pub credit_cards: CreditCardService,
@@ -181,6 +184,7 @@ impl App {
                 ReportService::new(pool.clone()),
                 goals,
             ),
+            attention: AttentionService::new(pool.clone(), clock.clone(), transactions.clone()),
             rules: RuleService::new(pool.clone(), clock.clone(), transactions.clone()),
             webhooks: WebhookService::new(pool.clone(), clock.clone()),
             budgets: BudgetService::new(pool.clone(), clock.clone()),

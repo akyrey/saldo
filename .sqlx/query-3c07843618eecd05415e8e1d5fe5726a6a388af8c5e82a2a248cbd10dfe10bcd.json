@@ -1,0 +1,98 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT p.id AS period_id, b.id AS bill_id, b.name, p.due_date,\n                b.amount_min_minor, b.amount_max_minor, b.currency_code\n         FROM bill_periods p JOIN bills b ON b.id = p.bill_id AND b.household_id = p.household_id\n         WHERE p.household_id = ? AND p.status = 'open' AND p.due_date < ? AND b.active = 1\n         ORDER BY p.due_date, b.name LIMIT ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "period_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bill_periods",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "bill_id",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bills",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bills",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "due_date",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bill_periods",
+            "name": "due_date"
+          }
+        }
+      },
+      {
+        "name": "amount_min_minor",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "bills",
+            "name": "amount_min_minor"
+          }
+        }
+      },
+      {
+        "name": "amount_max_minor",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "bills",
+            "name": "amount_max_minor"
+          }
+        }
+      },
+      {
+        "name": "currency_code",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bills",
+            "name": "currency_code"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3c07843618eecd05415e8e1d5fe5726a6a388af8c5e82a2a248cbd10dfe10bcd"
+}

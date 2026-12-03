@@ -1,0 +1,45 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT a.id AS \"id!\", a.name AS \"name!\", max(r.statement_date) AS \"last!: String\"\n           FROM accounts a\n           JOIN reconciliations r ON r.account_id = a.id AND r.household_id = a.household_id\n           WHERE a.household_id = ?1 AND a.active = 1 AND a.type IN ('asset', 'liability')\n             AND (?2 IS NULL OR a.owner_user_id = ?2)\n           GROUP BY a.id, a.name\n           HAVING max(r.statement_date) < ?3\n           ORDER BY max(r.statement_date), a.name LIMIT ?4",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "accounts",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "accounts",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "last!: String",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "c7c0760d3397321977319995606835c1cd580b4af68058ef408872930ba1abbf"
+}
