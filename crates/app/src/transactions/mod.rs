@@ -1,5 +1,6 @@
 //! Transaction groups: always written as a whole (create, replace, delete).
 
+mod bulk;
 mod input;
 mod large;
 mod list;
@@ -22,6 +23,7 @@ use crate::error::AppError;
 use crate::events::{NewEvent, append_event};
 use crate::external_refs::forget_statement_links;
 
+pub use bulk::{BulkUpdate, BulkUpdateView, MAX_BULK_GROUPS};
 pub use input::input_from_view;
 pub use list::TransactionFilter;
 pub use view::{SplitView, TransactionGroupView};
