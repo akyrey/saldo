@@ -35,6 +35,7 @@ Phases 0 to 13 are merged on `main`.
 5. **MCP auth** is the existing bearer token: the owner creates a personal access token and gives it to the assistant (`claude mcp add --transport http saldo https://<host>/api/v1/mcp --header "Authorization: Bearer <token>"`). Cookie requests are refused (401), so a web page cannot use the owner's browser session to reach it.
 6. **MCP tools are read-only** in this phase: `list_accounts`, `list_categories`, `list_tags`, `list_budgets`, `list_bills`, `search_transactions`, `spending_breakdown` (by category, tag or counterparty), `cash_flow`, `net_worth`, `budget_vs_actual`, `safe_to_spend`, `needs_attention`. Each returns JSON text (and the same value as `structuredContent`). Transactions are returned with account, category and tag names resolved, so the assistant needs fewer calls. IBANs, BICs and account numbers are never returned. Writing tools (creating transactions, rules) are out of scope until the owner has used the read-only ones.
 7. **No new tables, migrations or events.** Nothing new to export.
+8. **Access tokens in the web app** (added during implementation): the web app had no way to create a personal access token, and the owner logs in through OIDC with password login off, so the Sessions page gains an "Access tokens" card (create, shown once; list; revoke) over the existing `/auth/tokens` endpoints.
 
 ## 5. Scope
 

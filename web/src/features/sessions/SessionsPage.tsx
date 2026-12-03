@@ -8,6 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { TokensCard } from "./TokensCard";
 
 type Session = components["schemas"]["SessionView"];
 
@@ -39,8 +40,8 @@ export function SessionsPage() {
     <div className="flex max-w-3xl flex-col gap-4">
       <PageHeader title="Sessions" />
       <p className="text-sm text-muted-foreground">
-        Every browser and desktop app you are logged in with. Personal access tokens are not listed
-        here and stay valid.
+        Every browser and desktop app you are logged in with. Personal access tokens are listed
+        separately below; signing out does not end them.
       </p>
       <Card>
         <CardHeader>
@@ -55,6 +56,7 @@ export function SessionsPage() {
         </CardContent>
       </Card>
       <SignOutOthers hasOthers={hasOthers} />
+      <TokensCard />
     </div>
   );
 }
