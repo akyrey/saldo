@@ -7,6 +7,7 @@ pub mod envelope;
 pub mod error;
 pub mod extract;
 pub mod hardening;
+pub mod mcp;
 pub mod notify;
 pub mod oidc;
 pub mod openapi;

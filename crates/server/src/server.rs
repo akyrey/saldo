@@ -9,7 +9,7 @@ use axum::extract::{Request as AxumRequest, State};
 use axum::http::{HeaderName, HeaderValue, Method, Request, header};
 use axum::middleware::{self, Next};
 use axum::response::Response;
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use saldo_app::clock::SystemClock;
 use saldo_app::{App, db};
@@ -32,6 +32,11 @@ pub fn build_router(state: AppState) -> Router {
     let router = router.route(
         "/api/v1/openapi.json",
         get(move || async move { Json(document.as_ref().clone()) }),
+    );
+    // MCP speaks JSON-RPC, not REST, so it stays out of the OpenAPI document.
+    let router = router.route(
+        "/api/v1/mcp",
+        post(crate::mcp::handle).get(crate::mcp::no_stream),
     );
     let router = crate::spa::with_web_app(router);
     let router = crate::hardening::protect(router, state.config.public_url.starts_with("https://"));

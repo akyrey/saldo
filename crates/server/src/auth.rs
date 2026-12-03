@@ -42,6 +42,24 @@ impl FromRequestParts<AppState> for Auth {
     }
 }
 
+/// Like [`Auth`], but only a bearer token (a personal access token or the
+/// desktop app's session) is accepted: a browser cookie is refused with 401.
+/// The MCP endpoint uses it, so no web page can reach it through the
+/// owner's logged-in browser.
+pub struct BearerAuth(pub Authenticated);
+
+impl FromRequestParts<AppState> for BearerAuth {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        let token = bearer_token(&parts.headers).ok_or(AppError::Unauthorized)?;
+        Ok(BearerAuth(state.app.identity.authenticate(token).await?))
+    }
+}
+
 /// The caller's IP address if the server knows it (not behind a proxy).
 pub struct ClientIp(pub Option<IpAddr>);
 
