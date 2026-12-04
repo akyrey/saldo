@@ -4,6 +4,10 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Changed
+
+- Bulk edit's category, budget and tag pickers are searchable, like the ones in the transaction editor: type part of a name and pick it.
+
 ## [0.16.0] - 2026-12-04
 
 ### Added
