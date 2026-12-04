@@ -4,6 +4,8 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-04
+
 ### Added
 
 - Bulk edit: "Select" on the transaction list shows a checkbox per transaction and a bar to set or clear the category or budget, add or remove a tag, or delete the selected transactions at once (at most 200). Each change goes through the normal save, so rules run and every transaction keeps its own history.
