@@ -47,7 +47,12 @@ test("needs attention leads to uncategorised transactions, fixed in bulk", async
   await page.getByRole("button", { name: "Select" }).click();
   await page.getByRole("button", { name: "Select page" }).click();
   await expect(page.getByText("2 selected")).toBeVisible();
-  await page.getByLabel("Set category").selectOption({ label: "E2E daily groceries" });
+  // A searchable picker, like the transaction editor's.
+  const setCategory = page.getByLabel("Set category");
+  await setCategory.fill("daily groc");
+  if (process.env.E2E_SHOTS)
+    await page.screenshot({ path: `${process.env.E2E_SHOTS}/bulk-picker.png` });
+  await page.getByRole("option", { name: "E2E daily groceries" }).click();
   await expect(page.getByRole("status")).toHaveText("Updated 2 transactions.");
   await expect(page.getByText("No transactions match.")).toBeVisible();
 

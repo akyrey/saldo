@@ -5,14 +5,15 @@ import { useDebounced } from "@/lib/use-debounced";
 import { api, call } from "@/api/client";
 import type { components } from "@/api/schema";
 import { errorMessage, explain } from "@/api/errors";
+import { Combobox } from "@/components/Combobox";
 import { Field } from "@/components/Field";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import { accountsQuery } from "@/features/accounts/queries";
 import { categoriesQuery } from "@/features/categories/queries";
+import { AccountSelect } from "@/features/transactions/AccountSelect";
 import {
   bookedSummary,
   captureForm,
@@ -23,6 +24,14 @@ import {
   type CaptureProposal,
   type CaptureRequest,
 } from "./capture-model";
+
+/** The household's own accounts: where the money leaves or arrives. */
+const OWN_TYPES = ["asset", "liability"] as const;
+
+/** Placeholder of an override field: what saving uses when it is left empty. */
+function proposedLabel(name: string | undefined): string {
+  return name ? `As proposed (${name})` : "As proposed";
+}
 
 /** How long typing must pause before the proposal is asked for. */
 const PREVIEW_DELAY_MS = 300;
@@ -136,32 +145,27 @@ export function CapturePage() {
         {preview.data ? <Proposal proposal={preview.data} /> : null}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="capture-account" label="Account">
-            <NativeSelect
+            <AccountSelect
               id="capture-account"
+              label="Account"
+              accounts={own}
+              types={OWN_TYPES}
+              clearable
+              placeholder={proposedLabel(preview.data?.account.name)}
               value={choices.accountId}
-              onChange={(e) => setChoices({ ...choices, accountId: e.target.value })}
-            >
-              <option value="">As proposed</option>
-              {own.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </NativeSelect>
+              onChange={(accountId) => setChoices({ ...choices, accountId })}
+            />
           </Field>
           <Field id="capture-category" label="Category">
-            <NativeSelect
+            <Combobox
               id="capture-category"
+              label="Category"
+              clearable
+              placeholder={proposedLabel(preview.data?.category?.name ?? "none")}
               value={choices.categoryId}
-              onChange={(e) => setChoices({ ...choices, categoryId: e.target.value })}
-            >
-              <option value="">As proposed</option>
-              {(categories.data ?? []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </NativeSelect>
+              onChange={(categoryId) => setChoices({ ...choices, categoryId })}
+              options={(categories.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
+            />
           </Field>
         </div>
         <Field id="capture-description" label="Description (optional)">

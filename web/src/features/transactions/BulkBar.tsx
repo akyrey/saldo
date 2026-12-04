@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState, type ChangeEvent } from "react";
+import { useState } from "react";
 import { api, call } from "@/api/client";
 import { errorMessage } from "@/api/errors";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Combobox, type ComboboxOption } from "@/components/Combobox";
 import type { Budget } from "@/features/budgets/queries";
 import type { Category } from "@/features/categories/queries";
 import type { Tag } from "@/features/tags/queries";
@@ -31,32 +31,28 @@ const AFFECTED = [
   ["attention"],
 ];
 
-/** One picker that fires its action as soon as a value is chosen. */
+/**
+ * One searchable picker (like the transaction editor's) that fires its
+ * action as soon as an option is chosen, then empties itself again.
+ */
 function ActionSelect(props: {
   label: string;
   disabled: boolean;
-  options: readonly { value: string; label: string }[];
+  options: readonly ComboboxOption[];
   onPick: (value: string) => void;
 }) {
-  const onChange = (e: ChangeEvent<HTMLSelectElement>) => {
-    if (e.target.value) props.onPick(e.target.value);
-    e.target.value = "";
-  };
   return (
-    <NativeSelect
+    <Combobox
       aria-label={props.label}
-      defaultValue=""
+      placeholder={`${props.label}…`}
       disabled={props.disabled}
-      onChange={onChange}
-      className="h-8 w-auto text-sm"
-    >
-      <option value="">{props.label}…</option>
-      {props.options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </NativeSelect>
+      options={props.options}
+      value=""
+      onChange={(value) => {
+        if (value) props.onPick(value);
+      }}
+      className="w-full sm:w-44"
+    />
   );
 }
 

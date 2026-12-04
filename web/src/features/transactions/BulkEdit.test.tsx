@@ -11,6 +11,7 @@ import {
   MEMBERS,
   split,
 } from "@/test/fake-api";
+import { choose } from "@/test/combobox";
 import { renderApp } from "@/test/render-app";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -67,7 +68,8 @@ describe("bulk edit on the transaction list", () => {
     await user.click(screen.getByRole("checkbox", { name: "Select shop g1" }));
     await user.click(screen.getByRole("checkbox", { name: "Select shop g3" }));
     expect(screen.getByText("2 selected")).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText("Set category"), "c1");
+    await choose(screen.getByLabelText("Set category"), "Groceries", "groc");
+    expect(screen.getByLabelText("Set category")).toHaveValue("");
 
     await waitFor(() => expect(bodies).toEqual([{ group_ids: ["g1", "g3"], category_id: "c1" }]));
     expect(

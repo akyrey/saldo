@@ -37,6 +37,11 @@ test("quick add books a line with a new payee", async ({ page }) => {
   // The second time the account comes from history.
   await page.getByLabel("Amount, payee and account").fill("3 e2e caffè");
   await expect(page.getByTestId("capture-proposal")).toContainText("Quickpay");
+  // The overrides are searchable, like the transaction editor's pickers.
+  await page.getByLabel("Account", { exact: true }).fill("quick");
+  await expect(page.getByRole("option", { name: /Quickpay/ })).toBeVisible();
+  await page.screenshot(shot("quick-add-picker"));
+  await page.keyboard.press("Escape");
   await expect(page.getByTestId("capture-proposal")).not.toContainText("(new)");
 });
 
