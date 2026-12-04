@@ -2,6 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { account, CURRENCIES, fakeApi, json, list, ME, MEMBERS } from "@/test/fake-api";
+import { choose } from "@/test/combobox";
 import { renderApp } from "@/test/render-app";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -48,9 +49,11 @@ describe("CapturePage", () => {
     const proposal = await screen.findByTestId("capture-proposal");
     expect(proposal).toHaveTextContent("4.50 EUR · 2026-12-04");
     expect(proposal).toHaveTextContent("caffè(new)");
-    const own = screen.getByLabelText("Account");
-    expect(own).toHaveTextContent("Satispay");
-    expect(own).not.toHaveTextContent("Bar");
+    expect(screen.getByLabelText("Account")).toHaveAttribute(
+      "placeholder",
+      "As proposed (Satispay)",
+    );
+    expect(screen.getByLabelText("Category")).toHaveAttribute("placeholder", "As proposed (none)");
 
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Saved: 4.50 EUR to caffè.");
@@ -74,6 +77,19 @@ describe("CapturePage", () => {
     await user.type(await screen.findByLabelText("Amount, payee and account"), "4 posto");
     expect(await screen.findByTestId("capture-text-error")).toHaveTextContent("name the account");
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("searches accounts to override the proposal", async () => {
+    const seen = api(() => ({ data: PROPOSAL }));
+    renderApp("/capture");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Amount, payee and account"), "4.50 caffè");
+    await screen.findByTestId("capture-proposal");
+    await choose(screen.getByLabelText("Account"), "Satispay (EUR)", "satis");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("status");
+    const saved = seen.find((r) => new URL(r.url).pathname === "/api/v1/quick-capture");
+    expect(await saved?.json()).toEqual({ text: "4.50 caffè", account_id: "a1" });
   });
 
   it("offers quick add in the header", async () => {
