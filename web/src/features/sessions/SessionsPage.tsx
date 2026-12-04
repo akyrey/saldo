@@ -8,6 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConnectedAppsCard } from "./ConnectedAppsCard";
 import { TokensCard } from "./TokensCard";
 
 type Session = components["schemas"]["SessionView"];
@@ -56,6 +57,7 @@ export function SessionsPage() {
         </CardContent>
       </Card>
       <SignOutOthers hasOthers={hasOthers} />
+      <ConnectedAppsCard />
       <TokensCard />
     </div>
   );

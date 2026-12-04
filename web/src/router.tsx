@@ -335,6 +335,12 @@ const captureRoute = createRoute({
   component: lazyRouteComponent(() => import("@/features/capture/CapturePage"), "CapturePage"),
 });
 
+const oauthAuthorizeRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "oauth/authorize",
+  component: lazyRouteComponent(() => import("@/features/oauth/AuthorizePage"), "AuthorizePage"),
+});
+
 const sourcesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "sources",
@@ -416,6 +422,7 @@ const routeTree = rootRoute.addChildren([
     indexRoute,
     attentionRoute,
     captureRoute,
+    oauthAuthorizeRoute,
     accountsRoute,
     newAccountRoute,
     accountRoute,

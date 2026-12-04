@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useDebounced } from "@/lib/use-debounced";
 import { api, call } from "@/api/client";
 import type { components } from "@/api/schema";
 import { errorMessage, explain } from "@/api/errors";
@@ -35,15 +36,6 @@ const AFFECTED = [
   ["reports"],
   ["attention"],
 ];
-
-function useDebounced<T>(value: T, delay: number): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return debounced;
-}
 
 async function save(request: CaptureRequest, photo: File | null) {
   if (!photo) return (await call(api.POST("/api/v1/quick-capture", { body: request }))).data;
