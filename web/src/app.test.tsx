@@ -192,18 +192,22 @@ describe("accounts", () => {
     const user = userEvent.setup();
 
     await screen.findByTestId("group-asset");
-    await user.selectOptions(screen.getByLabelText("Scope"), "mine");
+    const header = screen.getByRole("navigation", { name: "Main" });
+    await user.click(within(header).getByRole("button", { name: "More" }));
+    await user.selectOptions(within(header).getByLabelText("Scope"), "mine");
     await waitFor(() => expect(router.state.location.search).toMatchObject({ scope: "mine" }));
+    // The header shows the choice, and one tap goes back to the household.
+    expect(screen.getByRole("button", { name: /^Showing Mine/ })).toBeInTheDocument();
     await waitFor(() =>
       expect(seen.some((r) => r.url.includes("/accounts?") && r.url.includes("scope=mine"))).toBe(
         true,
       ),
     );
-    const nav = screen.getByRole("navigation", { name: "Main" });
-    await user.click(within(nav).getByRole("button", { name: "More" }));
-    await user.click(within(nav).getByRole("link", { name: "Categories" }));
+    await user.click(within(header).getByRole("link", { name: "Categories" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/categories"));
     expect(router.state.location.search).toMatchObject({ scope: "mine" });
+    await user.click(screen.getByRole("button", { name: /^Showing Mine/ }));
+    await waitFor(() => expect(router.state.location.search.scope).toBeUndefined());
   });
 
   it("shows an account with its balance and archives it", async () => {
