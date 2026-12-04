@@ -2,6 +2,7 @@
 
 mod external;
 mod household;
+pub mod oauth;
 mod secrets;
 mod sessions;
 mod status;

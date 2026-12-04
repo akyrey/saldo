@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM oauth_grants WHERE id = ? AND household_id = ? AND user_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "439ed358731a287a9c556d41d346de32ed1a64b3af83f02589289b9f128fce17"
+}

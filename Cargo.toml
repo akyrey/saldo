@@ -16,6 +16,8 @@ publish = false
 
 # Shared dependency versions; crates opt in with `dep.workspace = true`.
 [workspace.dependencies]
+base64ct = { version = "1.8", features = ["alloc"] }
+url = "2"
 saldo-core = { path = "crates/core" }
 saldo-app = { path = "crates/app" }
 chrono = { version = "0.4.45", default-features = false, features = ["alloc", "serde"] }
