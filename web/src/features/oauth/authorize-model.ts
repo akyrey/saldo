@@ -13,16 +13,7 @@ export interface AuthorizeParams {
   resource?: string;
 }
 
-const FIELDS = [
-  "response_type",
-  "client_id",
-  "redirect_uri",
-  "code_challenge",
-  "code_challenge_method",
-  "scope",
-  "state",
-  "resource",
-] as const;
+type Field = keyof AuthorizeParams;
 
 /**
  * The OAuth parameters of a query string. Read from the raw string, not the
@@ -30,8 +21,8 @@ const FIELDS = [
  */
 export function authorizeParams(search: string): AuthorizeParams {
   const query = new URLSearchParams(search);
-  const value = (name: (typeof FIELDS)[number]) => query.get(name) ?? "";
-  const optional = (name: (typeof FIELDS)[number]) => query.get(name) ?? undefined;
+  const value = (name: Field) => query.get(name) ?? "";
+  const optional = (name: Field) => query.get(name) ?? undefined;
   return {
     response_type: value("response_type"),
     client_id: value("client_id"),
