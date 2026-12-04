@@ -326,6 +326,15 @@ const attentionRoute = createRoute({
   ),
 });
 
+const captureRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "capture",
+  validateSearch: (search: Record<string, unknown>): { shared?: string } => ({
+    shared: search.shared === "1" || search.shared === 1 ? "1" : undefined,
+  }),
+  component: lazyRouteComponent(() => import("@/features/capture/CapturePage"), "CapturePage"),
+});
+
 const sourcesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "sources",
@@ -406,6 +415,7 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     indexRoute,
     attentionRoute,
+    captureRoute,
     accountsRoute,
     newAccountRoute,
     accountRoute,

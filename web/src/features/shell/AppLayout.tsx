@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate, useRouteContext } from "@tanstack/react-router";
-import { Bell, LogOut } from "lucide-react";
+import { Bell, LogOut, Zap } from "lucide-react";
 import { api, call } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { AttentionLink } from "@/features/attention/AttentionLink";
@@ -59,6 +59,11 @@ export function AppLayout() {
             </span>
             <ScopeSwitch currentUserId={me.user.id} />
             <CommandCenter />
+            <Button variant="ghost" size="icon" asChild>
+              <Link to="/capture" aria-label="Quick add" title="Quick add">
+                <Zap />
+              </Link>
+            </Button>
             <AttentionLink />
             <Button variant="ghost" size="icon" asChild>
               <Link to="/settings/notifications" aria-label="Notifications" title="Notifications">
