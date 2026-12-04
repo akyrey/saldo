@@ -10,6 +10,10 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 - Needs attention: a button in the header, with a count badge, opens a page listing transactions of the last 90 days without a category, overdue bills, statement imports left in draft, and accounts not reconciled for 45 days, each with a link to fix it.
 - Ask an AI assistant about your money: Saldo has a read-only MCP server at `/api/v1/mcp` for Claude Code and Claude Desktop. See `docs/MCP.md`.
 - Access tokens: More > Sessions creates, lists and revokes personal access tokens (for scripts and the MCP server).
+- Quick add: type `4.50 caffè satispay` and Saldo finds the account and payee and copies the category from your last payment to that payee. It is reached from the lightning button in the header or by long-pressing the installed app's icon, and can attach a photo of the receipt.
+- Quick capture API for iPhone Shortcuts, including the Wallet automation that books every card payment as you tap. See `docs/QUICK_CAPTURE.md`.
+- Share a receipt photo or PDF to the installed app on Android or desktop Chrome: quick add opens with it attached.
+- claude.ai connectors (web and phone): Saldo's MCP server supports OAuth. Add `https://<your Saldo>/api/v1/mcp` as a custom connector and approve it in Saldo. Connected apps are listed under More > Sessions, where they can be disconnected. Saldo must be reachable from the internet for this.
 
 ## [0.15.0] - 2026-12-01
 
