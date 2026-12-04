@@ -4,7 +4,8 @@ use std::net::{IpAddr, SocketAddr};
 
 use axum::extract::{ConnectInfo, FromRequestParts};
 use axum::http::request::Parts;
-use axum::http::{HeaderMap, Method, header};
+use axum::http::{HeaderMap, HeaderValue, Method, header};
+use axum::response::{IntoResponse, Response};
 use saldo_app::error::AppError;
 use saldo_app::identity::Authenticated;
 
@@ -39,6 +40,44 @@ impl FromRequestParts<AppState> for Auth {
             return Err(ApiError::CsrfFailed);
         }
         Ok(Auth(authenticated))
+    }
+}
+
+/// The MCP endpoint's caller: a bearer token only (a personal access token,
+/// the desktop app's session, or an OAuth access token from a connected app
+/// such as claude.ai). A browser cookie is refused, so no web page can reach
+/// it through the owner's logged-in browser. A refusal is a 401 whose
+/// `WWW-Authenticate` header tells an MCP client where to get a token.
+pub struct BearerAuth(pub Authenticated);
+
+impl FromRequestParts<AppState> for BearerAuth {
+    type Rejection = Response;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        let refused = || {
+            let challenge = crate::mcp::oauth::challenge(state);
+            let mut response = ApiError::App(AppError::Unauthorized).into_response();
+            if let Ok(value) = HeaderValue::from_str(&challenge) {
+                response
+                    .headers_mut()
+                    .insert(header::WWW_AUTHENTICATE, value);
+            }
+            response
+        };
+        let token = bearer_token(&parts.headers).ok_or_else(refused)?;
+        let identity = &state.app.identity;
+        let result = match identity.authenticate(token).await {
+            Err(AppError::Unauthorized) => identity.authenticate_oauth(token).await,
+            other => other,
+        };
+        match result {
+            Ok(authenticated) => Ok(BearerAuth(authenticated)),
+            Err(AppError::Unauthorized) => Err(refused()),
+            Err(error) => Err(ApiError::App(error).into_response()),
+        }
     }
 }
 

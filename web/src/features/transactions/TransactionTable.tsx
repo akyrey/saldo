@@ -15,7 +15,7 @@ import { dayName, todayIso } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { groupByDay, type CurrencyTotal, type DayGroup } from "./day-groups";
 import type { TransactionGroup } from "./queries";
-import { FUTURE_ROW, GroupRows, Totals, type RowContext } from "./TransactionRows";
+import { FUTURE_ROW, GroupRows, Totals, type RowContext, type Selection } from "./TransactionRows";
 
 interface TransactionTableProps {
   groups: readonly TransactionGroup[];
@@ -25,6 +25,8 @@ interface TransactionTableProps {
   perspectiveAccountId?: string;
   /** Today as `YYYY-MM-DD`; later days go in the "Upcoming" section. Defaults to the clock. */
   today?: string;
+  /** Select mode for bulk edits. */
+  selection?: Selection;
 }
 
 /**

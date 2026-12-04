@@ -29,6 +29,27 @@ export default defineConfig({
         display: "standalone",
         start_url: "/",
         scope: "/",
+        // Long-press the app icon: straight to quick add.
+        shortcuts: [
+          {
+            name: "Quick add",
+            short_name: "Quick add",
+            url: "/capture",
+            icons: [{ src: "pwa-192.png", sizes: "192x192", type: "image/png" }],
+          },
+        ],
+        // "Share" a receipt from the gallery or another app into quick add
+        // (Android and desktop Chrome; public/share-sw.js receives it).
+        share_target: {
+          action: "/capture/share",
+          method: "POST",
+          enctype: "multipart/form-data",
+          params: {
+            title: "title",
+            text: "text",
+            files: [{ name: "photo", accept: ["image/*", "application/pdf"] }],
+          },
+        },
         icons: [
           { src: "pwa-192.png", sizes: "192x192", type: "image/png" },
           { src: "pwa-512.png", sizes: "512x512", type: "image/png" },
@@ -39,8 +60,9 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//, /^\/healthz/],
-        // Web Push `push` and `notificationclick` handlers (public/push-sw.js).
-        importScripts: ["push-sw.js"],
+        // Web Push `push` and `notificationclick` handlers (public/push-sw.js)
+        // and the share target (public/share-sw.js).
+        importScripts: ["push-sw.js", "share-sw.js"],
       },
     }),
   ],

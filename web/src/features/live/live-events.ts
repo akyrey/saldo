@@ -26,7 +26,7 @@ const BATCH_MS = 250;
 /** Query keys (prefixes) per entity type. Add new features here. */
 const KEYS: Record<string, QueryKey[]> = {
   // Bill histories show account names.
-  account: [["accounts"], ["balances"], ["reports"], ["bills"], ["credit-cards"]],
+  account: [["accounts"], ["balances"], ["reports"], ["bills"], ["credit-cards"], ["attention"]],
   // A transaction moves balances, budget spending, bill periods and reports.
   transaction: [
     ["transactions"],
@@ -38,8 +38,9 @@ const KEYS: Record<string, QueryKey[]> = {
     ["subscriptions"],
     ["goals"],
     ["credit-cards"],
+    ["attention"],
   ],
-  category: [["categories"], ["transactions"], ["reports"]],
+  category: [["categories"], ["transactions"], ["reports"], ["attention"]],
   tag: [["tags"], ["transactions"], ["reports"]],
   household_member: [["members"]],
   household: [["me"]],
@@ -47,7 +48,7 @@ const KEYS: Record<string, QueryKey[]> = {
   budget: [["budgets"], ["reports"]],
   budget_limit: [["budgets"], ["reports"]],
   // Bills and recurrences feed the forecast report.
-  bill: [["bills"], ["reports"], ["subscriptions"]],
+  bill: [["bills"], ["reports"], ["subscriptions"], ["attention"]],
   rule: [["rules"]],
   rule_group: [["rules"]],
   piggy_bank: [["piggy-banks"]],
@@ -66,6 +67,7 @@ const KEYS: Record<string, QueryKey[]> = {
     ["balances"],
     ["accounts"],
     ["credit-cards"],
+    ["attention"],
   ],
   statement_profile: [["statement-profiles"]],
   source_document: [["sources"], ["statement-imports"]],
@@ -75,6 +77,7 @@ const KEYS: Record<string, QueryKey[]> = {
     ["balances"],
     ["accounts"],
     ["reports"],
+    ["attention"],
   ],
   credit_card_plan: [["credit-cards"]],
   credit_card_move: [["credit-cards"]],

@@ -1,0 +1,81 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT i.id AS \"id!\", i.account_id, a.name AS account_name, i.filename, i.created_at,\n                  (SELECT count(*) FROM statement_lines l WHERE l.import_id = i.id) AS \"line_count!: i64\"\n           FROM statement_imports i\n           JOIN accounts a ON a.id = i.account_id AND a.household_id = i.household_id\n           WHERE i.household_id = ?1 AND i.status = 'draft'\n             AND (?2 IS NULL OR a.owner_user_id = ?2)\n           ORDER BY i.created_at, i.id LIMIT ?3",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "statement_imports",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "account_id",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "statement_imports",
+            "name": "account_id"
+          }
+        }
+      },
+      {
+        "name": "account_name",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "accounts",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "filename",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "statement_imports",
+            "name": "filename"
+          }
+        }
+      },
+      {
+        "name": "created_at",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "statement_imports",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "name": "line_count!: i64",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a7cecfbd7b8087cc5b9e128f98ef51addb34ae81dde9d9de7f754463c919f03b"
+}

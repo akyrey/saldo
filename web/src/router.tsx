@@ -317,6 +317,30 @@ const enrichRoute = createRoute({
   component: lazyRouteComponent(() => import("@/features/statements/EnrichPage"), "EnrichPage"),
 });
 
+const attentionRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "attention",
+  component: lazyRouteComponent(
+    () => import("@/features/attention/AttentionPage"),
+    "AttentionPage",
+  ),
+});
+
+const captureRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "capture",
+  validateSearch: (search: Record<string, unknown>): { shared?: string } => ({
+    shared: search.shared === "1" || search.shared === 1 ? "1" : undefined,
+  }),
+  component: lazyRouteComponent(() => import("@/features/capture/CapturePage"), "CapturePage"),
+});
+
+const oauthAuthorizeRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "oauth/authorize",
+  component: lazyRouteComponent(() => import("@/features/oauth/AuthorizePage"), "AuthorizePage"),
+});
+
 const sourcesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "sources",
@@ -396,6 +420,9 @@ const routeTree = rootRoute.addChildren([
   loginRoute,
   appRoute.addChildren([
     indexRoute,
+    attentionRoute,
+    captureRoute,
+    oauthAuthorizeRoute,
     accountsRoute,
     newAccountRoute,
     accountRoute,

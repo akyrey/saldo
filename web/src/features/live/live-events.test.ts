@@ -10,6 +10,7 @@ describe("keysFor", () => {
       ["reports"],
       ["bills"],
       ["credit-cards"],
+      ["attention"],
     ]);
     expect(keysFor("credit_card_plan")).toEqual([["credit-cards"]]);
     expect(keysFor("credit_card_move")).toEqual([["credit-cards"]]);
@@ -22,6 +23,18 @@ describe("keysFor", () => {
     expect(keysFor("rule_group")).toEqual([["rules"]]);
     expect(keysFor("piggy_bank")).toEqual([["piggy-banks"]]);
     expect(keysFor("notification_channel")).toEqual([["notification-channels"]]);
+  });
+
+  it("refreshes the needs-attention count when its sources change", () => {
+    for (const entity of [
+      "transaction",
+      "category",
+      "bill",
+      "reconciliation",
+      "statement_import",
+    ]) {
+      expect(keysFor(entity)).toContainEqual(["attention"]);
+    }
   });
 
   it("refreshes what a new transaction changes elsewhere", () => {
@@ -92,7 +105,7 @@ describe("startLiveEvents", () => {
     expect(invalidate).not.toHaveBeenCalled();
     await vi.runAllTimersAsync();
     const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
-    expect(keys).toEqual([["tags"], ["transactions"], ["reports"], ["categories"]]);
+    expect(keys).toEqual([["tags"], ["transactions"], ["reports"], ["categories"], ["attention"]]);
 
     stop();
     expect(source.closed).toBe(true);

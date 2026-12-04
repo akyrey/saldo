@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate, useRouteContext } from "@tanstack/react-router";
-import { Bell, LogOut } from "lucide-react";
+import { Bell, LogOut, Zap } from "lucide-react";
 import { api, call } from "@/api/client";
 import { Button } from "@/components/ui/button";
+import { AttentionLink } from "@/features/attention/AttentionLink";
 import { CommandCenter } from "@/features/commands/CommandCenter";
 import { useLiveEvents } from "@/features/live/useLiveEvents";
 import { UpdateBanner } from "@/features/updates/UpdateBanner";
@@ -11,7 +12,7 @@ import { platform } from "@/platform";
 import { MoreMenu } from "./MoreMenu";
 import { HOME_PATH, MORE_NAV, OWNER_NAV, PRIMARY_NAV } from "./nav";
 import { InstallBanner } from "./InstallBanner";
-import { ScopeSwitch } from "./ScopeSwitch";
+import { ScopeChip } from "./ScopeSwitch";
 import { useAppBadge } from "./useAppBadge";
 
 export function AppLayout() {
@@ -50,14 +51,25 @@ export function AppLayout() {
                 {label}
               </Link>
             ))}
-            <MoreMenu items={more} variant="header" onCheckForUpdates={appUpdate.checkNow} />
+            <MoreMenu
+              items={more}
+              variant="header"
+              onCheckForUpdates={appUpdate.checkNow}
+              currentUserId={me.user.id}
+            />
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <span className="hidden text-sm text-muted-foreground sm:inline">
               {me.user.display_name} · {me.household.name}
             </span>
-            <ScopeSwitch currentUserId={me.user.id} />
+            <ScopeChip currentUserId={me.user.id} />
             <CommandCenter />
+            <Button variant="ghost" size="icon" asChild>
+              <Link to="/capture" aria-label="Quick add" title="Quick add">
+                <Zap />
+              </Link>
+            </Button>
+            <AttentionLink />
             <Button variant="ghost" size="icon" asChild>
               <Link to="/settings/notifications" aria-label="Notifications" title="Notifications">
                 <Bell />
@@ -98,7 +110,12 @@ export function AppLayout() {
             <span className="max-w-full truncate">{label}</span>
           </Link>
         ))}
-        <MoreMenu items={more} variant="bar" onCheckForUpdates={appUpdate.checkNow} />
+        <MoreMenu
+          items={more}
+          variant="bar"
+          onCheckForUpdates={appUpdate.checkNow}
+          currentUserId={me.user.id}
+        />
       </nav>
     </div>
   );

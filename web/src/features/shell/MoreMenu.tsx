@@ -3,6 +3,7 @@ import { Ellipsis, RefreshCw } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { ThemeSwitch } from "@/features/theme/ThemeSwitch";
 import type { NavItem } from "./nav";
+import { ScopeSwitch } from "./ScopeSwitch";
 
 interface MoreMenuProps {
   items: readonly NavItem[];
@@ -10,10 +11,12 @@ interface MoreMenuProps {
   variant: "header" | "bar";
   /** Desktop app only: adds "Check for updates" below the pages. */
   onCheckForUpdates?: (() => void) | null;
+  /** Shows the scope switch (whose data the pages show) in the menu. */
+  currentUserId?: string;
 }
 
 /** A "More" button that shows the remaining pages; closes on choice, Escape or outside click. */
-export function MoreMenu({ items, variant, onCheckForUpdates }: MoreMenuProps) {
+export function MoreMenu({ items, variant, onCheckForUpdates, currentUserId }: MoreMenuProps) {
   const [open, setOpen] = useState(false);
   const listId = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -85,6 +88,14 @@ export function MoreMenu({ items, variant, onCheckForUpdates }: MoreMenuProps) {
                 <RefreshCw className="size-4" aria-hidden />
                 Check for updates
               </button>
+            </li>
+          ) : null}
+          {currentUserId ? (
+            <li
+              className={`flex items-center gap-2 border-t px-3 pt-1.5 text-sm ${bar ? "col-span-2" : ""}`}
+            >
+              <span className="text-muted-foreground">Show</span>
+              <ScopeSwitch currentUserId={currentUserId} />
             </li>
           ) : null}
           <li className={bar ? "col-span-2 border-t pt-1" : "border-t pt-1"}>

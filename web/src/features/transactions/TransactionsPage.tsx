@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { ListChecks, Plus } from "lucide-react";
+import { useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { QueryState } from "@/components/QueryState";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,8 @@ import { byId } from "@/features/shared/lookup";
 import { pageCount } from "@/features/shared/pagination";
 import { tagsQuery } from "@/features/tags/queries";
 import { TemplatePicker } from "@/features/templates/TemplatePicker";
+import { BulkBar } from "./BulkBar";
+import { toggled, toggledPage } from "./bulk-model";
 import { Pager } from "./Pager";
 import { transactionsQuery } from "./queries";
 import { TransactionFilters } from "./TransactionFilters";
@@ -29,6 +32,15 @@ export function TransactionsPage() {
   const tags = useQuery(tagsQuery);
   const budgets = useQuery(budgetsQuery);
   const bills = useQuery(billsQuery);
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const pageIds = list.data?.data.map((g) => g.id) ?? [];
+  // Actions only ever touch rows on screen: a filter change, another page or
+  // a transaction deleted elsewhere drops it from what a bulk action sends.
+  const visibleSelected = pageIds.filter((id) => selected.has(id));
+  const selection = selecting
+    ? { selected, onToggle: (id: string) => setSelected((s) => toggled(s, id)) }
+    : undefined;
 
   return (
     <div>
@@ -40,6 +52,17 @@ export function TransactionsPage() {
             <div className="hidden sm:block">
               <TemplatePicker />
             </div>
+            <Button
+              size="sm"
+              variant={selecting ? "secondary" : "outline"}
+              aria-pressed={selecting}
+              onClick={() => {
+                setSelecting(!selecting);
+                setSelected(new Set());
+              }}
+            >
+              <ListChecks /> {selecting ? "Done" : "Select"}
+            </Button>
             <Button size="sm" asChild>
               <Link to="/transactions/new">
                 <Plus /> New transaction
@@ -64,6 +87,16 @@ export function TransactionsPage() {
           void navigate({ search: (prev) => ({ ...prev, ...changes, page: undefined }) })
         }
       />
+      {selecting ? (
+        <BulkBar
+          selectedIds={visibleSelected}
+          categories={categories.data ?? []}
+          budgets={budgets.data ?? []}
+          tags={tags.data ?? []}
+          onTogglePage={() => setSelected((s) => toggledPage(s, pageIds))}
+          onClear={() => setSelected(new Set())}
+        />
+      ) : null}
       <QueryState isPending={list.isPending} error={list.error} />
       {list.data ? (
         <>
@@ -72,6 +105,7 @@ export function TransactionsPage() {
             groups={list.data.data}
             accounts={byId(accounts.data)}
             categories={byId(categories.data)}
+            selection={selection}
           />
           <Pager
             page={list.data.meta.page}

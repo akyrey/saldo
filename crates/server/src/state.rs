@@ -18,6 +18,8 @@ pub struct AppState {
     pub app: App,
     pub config: Arc<Config>,
     pub login_limiter: Arc<LoginLimiter>,
+    /// OAuth client registrations per IP (they are anonymous).
+    pub register_limiter: Arc<LoginLimiter>,
     /// Bumped after every successful write; wakes the background tasks.
     pub events: EventSignal,
     /// Cancelled when the server starts shutting down, so endless responses
@@ -40,6 +42,7 @@ impl AppState {
             app,
             config: Arc::new(config),
             login_limiter: Arc::new(LoginLimiter::default()),
+            register_limiter: Arc::new(LoginLimiter::default()),
             events: EventSignal::new(),
             shutdown: CancellationToken::new(),
         }

@@ -331,6 +331,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/attention": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Uncategorised transactions of the last 90 days, overdue bills, statement
+     *     imports left in draft and accounts not reconciled for 45 days.
+     */
+    get: operations["get_attention"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/auth/login": {
     parameters: {
       query?: never;
@@ -1054,6 +1074,64 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/oauth/authorize": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Checks an authorization request for the consent screen. Errors are
+     *     shown there, never sent to the client's redirect URI.
+     */
+    get: operations["describe_authorization"];
+    put?: never;
+    /**
+     * The member's answer. Cookie only (with the CSRF check), so another site
+     *     cannot approve on their behalf.
+     */
+    post: operations["decide_authorization"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/oauth/grants": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The caller's connected apps (OAuth clients they approved). */
+    get: operations["list_grants"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/oauth/grants/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Disconnects an app: its tokens stop working at once. */
+    delete: operations["revoke_grant"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/piggy-banks": {
     parameters: {
       query?: never;
@@ -1119,6 +1197,60 @@ export interface paths {
     get: operations["vapid_key"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/quick-capture": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Books the line as a transaction; a new payee is created. */
+    post: operations["capture"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/quick-capture/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** What saving would book (account, payee, category), without saving. */
+    post: operations["preview_capture"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/quick-capture/with-photo": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Like `POST /quick-capture`, as a multipart form with a `photo` attached
+     *     to the new transaction.
+     */
+    post: operations["capture_with_photo"];
     delete?: never;
     options?: never;
     head?: never;
@@ -2012,6 +2144,44 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/transactions/bulk-delete": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Deletes every named group with its attachments, all or nothing. */
+    post: operations["bulk_delete_transactions"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/transactions/bulk-update": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Applies one change to every named group in one transaction: all or
+     *     nothing. Each changed group appends `transaction.updated` and runs the
+     *     rules, like an edit by hand; groups that already match are not saved.
+     */
+    post: operations["bulk_update_transactions"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/transactions/{id}": {
     parameters: {
       query?: never;
@@ -2273,10 +2443,51 @@ export interface components {
       size_bytes: number;
       title?: string | null;
     };
+    AttentionView: {
+      overdue_bills: components["schemas"]["OverdueBillView"][];
+      stale_reconciliations: components["schemas"]["StaleReconciliationView"][];
+      statement_drafts: components["schemas"]["StatementDraftView"][];
+      /**
+       * Format: int64
+       * @description The uncategorised count plus the length of each list, for a badge.
+       */
+      total: number;
+      uncategorised: components["schemas"]["UncategorisedView"];
+    };
     AuthMethods: {
       oidc?: components["schemas"]["OidcMethod"] | null;
       /** @description Email and password login is allowed. */
       password: boolean;
+    };
+    AuthorizationDecision: components["schemas"]["AuthorizeParams"] & {
+      /** @description `true` to allow, `false` to refuse. */
+      approve: boolean;
+    };
+    AuthorizationRedirect: {
+      /**
+       * @description Where the browser goes next: the client's redirect URI with `code`
+       *     (or `error=access_denied`), `state` and `iss`.
+       */
+      redirect_to: string;
+    };
+    /** @description What the consent screen shows. */
+    AuthorizationView: {
+      client_name: string;
+      /** @description The host the browser returns to (`claude.ai`). */
+      redirect_host: string;
+      scope: string;
+    };
+    /** @description The authorization request, as the client put it in the URL. */
+    AuthorizeParams: {
+      client_id: string;
+      code_challenge: string;
+      code_challenge_method: string;
+      redirect_uri: string;
+      resource?: string | null;
+      response_type: string;
+      scope?: string | null;
+      /** @description Handed back to the client unchanged. */
+      state?: string | null;
     };
     /** @description An automatic limit: `amount` per `period`. */
     AutoBudgetRequest: {
@@ -2489,6 +2700,76 @@ export interface components {
       /** Format: int64 */
       sort_order: number;
       updated_at: string;
+    };
+    BulkDeleteRequest: {
+      /** @description 1 to 200 group IDs, none repeated. */
+      group_ids: string[];
+    };
+    BulkDeleteView: {
+      deleted: number;
+    };
+    /**
+     * @description The same change on many groups (Phase 14). A field left out is kept;
+     *     `null` clears it.
+     */
+    BulkUpdateRequest: {
+      add_tag_ids?: string[];
+      /**
+       * Format: uuid
+       * @description Set on withdrawal splits only; `null` clears it.
+       */
+      budget_id?: string | null;
+      /**
+       * Format: uuid
+       * @description Set on every split; `null` clears it.
+       */
+      category_id?: string | null;
+      /** @description 1 to 200 group IDs, none repeated. */
+      group_ids: string[];
+      remove_tag_ids?: string[];
+    };
+    /** @description What a bulk update did. */
+    BulkUpdateView: {
+      /** @description How many named groups already matched the change and were not saved. */
+      unchanged: number;
+      /** @description The groups that changed, as saved (after rules ran), in request order. */
+      updated: components["schemas"]["TransactionGroupView"][];
+    };
+    /** @description The multipart form (documentation only; the handler reads the parts). */
+    CaptureForm: {
+      account?: string | null;
+      /** Format: uuid */
+      account_id?: string | null;
+      amount?: string | null;
+      /** Format: uuid */
+      budget_id?: string | null;
+      /** Format: uuid */
+      category_id?: string | null;
+      /** Format: date */
+      date?: string | null;
+      description?: string | null;
+      payee?: string | null;
+      /**
+       * Format: binary
+       * @description The receipt (an image or PDF, at most 20 MiB).
+       */
+      photo: string;
+      text?: string | null;
+    };
+    /** @description What saving would book. */
+    CaptureProposal: {
+      /** @description The household's own account the money leaves (or reaches). */
+      account: components["schemas"]["NamedRef"];
+      /** @description A decimal string in `currency`. */
+      amount: string;
+      budget?: components["schemas"]["NamedRef"] | null;
+      category?: components["schemas"]["NamedRef"] | null;
+      currency: string;
+      date: string;
+      description: string;
+      /** @description `withdrawal` or `deposit`. */
+      kind: string;
+      payee: components["schemas"]["PayeeRef"];
     };
     /** @description One month with the transactions that count toward it. */
     CardCycleDetailView: components["schemas"]["CardCycleView"] & {
@@ -2975,11 +3256,45 @@ export interface components {
       };
     };
     /** @description A single result. */
+    Data_AttentionView: {
+      data: {
+        overdue_bills: components["schemas"]["OverdueBillView"][];
+        stale_reconciliations: components["schemas"]["StaleReconciliationView"][];
+        statement_drafts: components["schemas"]["StatementDraftView"][];
+        /**
+         * Format: int64
+         * @description The uncategorised count plus the length of each list, for a badge.
+         */
+        total: number;
+        uncategorised: components["schemas"]["UncategorisedView"];
+      };
+    };
+    /** @description A single result. */
     Data_AuthMethods: {
       data: {
         oidc?: components["schemas"]["OidcMethod"] | null;
         /** @description Email and password login is allowed. */
         password: boolean;
+      };
+    };
+    /** @description A single result. */
+    Data_AuthorizationRedirect: {
+      data: {
+        /**
+         * @description Where the browser goes next: the client's redirect URI with `code`
+         *     (or `error=access_denied`), `state` and `iss`.
+         */
+        redirect_to: string;
+      };
+    };
+    /** @description A single result. */
+    Data_AuthorizationView: {
+      /** @description What the consent screen shows. */
+      data: {
+        client_name: string;
+        /** @description The host the browser returns to (`claude.ai`). */
+        redirect_host: string;
+        scope: string;
       };
     };
     /** @description A single result. */
@@ -3125,6 +3440,40 @@ export interface components {
         /** Format: int64 */
         sort_order: number;
         updated_at: string;
+      };
+    };
+    /** @description A single result. */
+    Data_BulkDeleteView: {
+      data: {
+        deleted: number;
+      };
+    };
+    /** @description A single result. */
+    Data_BulkUpdateView: {
+      /** @description What a bulk update did. */
+      data: {
+        /** @description How many named groups already matched the change and were not saved. */
+        unchanged: number;
+        /** @description The groups that changed, as saved (after rules ran), in request order. */
+        updated: components["schemas"]["TransactionGroupView"][];
+      };
+    };
+    /** @description A single result. */
+    Data_CaptureProposal: {
+      /** @description What saving would book. */
+      data: {
+        /** @description The household's own account the money leaves (or reaches). */
+        account: components["schemas"]["NamedRef"];
+        /** @description A decimal string in `currency`. */
+        amount: string;
+        budget?: components["schemas"]["NamedRef"] | null;
+        category?: components["schemas"]["NamedRef"] | null;
+        currency: string;
+        date: string;
+        description: string;
+        /** @description `withdrawal` or `deposit`. */
+        kind: string;
+        payee: components["schemas"]["PayeeRef"];
       };
     };
     /** @description A single result. */
@@ -3909,6 +4258,16 @@ export interface components {
       }[];
     };
     /** @description A single result. */
+    Data_Vec_GrantView: {
+      data: {
+        client_name: string;
+        created_at: string;
+        id: string;
+        last_used_at?: string | null;
+        scope: string;
+      }[];
+    };
+    /** @description A single result. */
     Data_Vec_MemberView: {
       data: {
         display_name: string;
@@ -4434,6 +4793,14 @@ export interface components {
       remaining: string;
       /** @description What each month until the target date must add; `null` without one. */
       required_monthly?: string | null;
+    };
+    /** @description One connected app of the caller (`GET /oauth/grants`). */
+    GrantView: {
+      client_name: string;
+      created_at: string;
+      id: string;
+      last_used_at?: string | null;
+      scope: string;
     };
     Health: {
       /** @description The API version clients speak (`v1`). */
@@ -5022,6 +5389,11 @@ export interface components {
     MergeTagsRequest: {
       merges: components["schemas"]["TagMergeRequest"][];
     };
+    /** @description An account, category or budget by ID and name. */
+    NamedRef: {
+      id: string;
+      name: string;
+    };
     NetWorthCurrency: {
       currency: string;
       intervals: components["schemas"]["NetWorthInterval"][];
@@ -5078,6 +5450,15 @@ export interface components {
       /** @description For the button: "Log in with <name>". */
       name: string;
     };
+    OverdueBillView: {
+      amount_max: string;
+      amount_min: string;
+      bill_id: string;
+      currency: string;
+      due_date: string;
+      name: string;
+      period_id: string;
+    };
     /** @description One part of a line paid from another account (brief decision 13). */
     PartView: {
       amount: string;
@@ -5089,6 +5470,14 @@ export interface components {
        * @description The split that paid this period.
        */
       split_id: string;
+    };
+    /**
+     * @description The payee (or payer, for income); `id` is `None` when saving would
+     *     create it.
+     */
+    PayeeRef: {
+      id?: string | null;
+      name: string;
     };
     PiggyBankAccountView: {
       account_id: string;
@@ -5263,6 +5652,36 @@ export interface components {
       part_accounts: Record<string, never>;
       transfer_rules: components["schemas"]["TransferRule"][];
       updated_at: string;
+    };
+    /** @description A line of `text` (`4.50 caffè satispay`), or an `amount` and a `payee`. */
+    QuickCaptureRequest: {
+      /** @description An account's name or part of it (a Wallet card name). */
+      account?: string | null;
+      /** Format: uuid */
+      account_id?: string | null;
+      /** @description Instead of `text`: the amount as text (`€4,50`, `+1200` for income). */
+      amount?: string | null;
+      /**
+       * Format: uuid
+       * @description Saving only: replaces the proposed budget.
+       */
+      budget_id?: string | null;
+      /**
+       * Format: uuid
+       * @description Saving only: replaces the proposed category.
+       */
+      category_id?: string | null;
+      /**
+       * Format: date
+       * @description Overrides a date in the text; default today (household time).
+       */
+      date?: string | null;
+      /** @description Saving only: replaces the proposed description. */
+      description?: string | null;
+      /** @description With `amount`: who was paid (a Wallet merchant). */
+      payee?: string | null;
+      /** @description Amount, payee, optionally an account word and a date, in any order. */
+      text?: string | null;
     };
     /** @description What reconciling up to a date starts from. */
     ReconciliationDraftView: {
@@ -5701,6 +6120,22 @@ export interface components {
       tag_ids: string[];
       updated_at: string;
     };
+    StaleReconciliationView: {
+      account_id: string;
+      account_name: string;
+      /** Format: int64 */
+      days_since: number;
+      last_statement_date: string;
+    };
+    StatementDraftView: {
+      account_id: string;
+      account_name: string;
+      created_at: string;
+      filename: string;
+      id: string;
+      /** Format: int64 */
+      line_count: number;
+    };
     /** @description A repeating payment that could become a bill. */
     SubscriptionCandidateView: {
       /** @description The expense account paid. */
@@ -5925,6 +6360,13 @@ export interface components {
       kind: string;
       negate?: boolean;
       value?: string | null;
+    };
+    /** @description Withdrawals and deposits without a category dated `from` to `to`. */
+    UncategorisedView: {
+      /** Format: int64 */
+      count: number;
+      from: string;
+      to: string;
     };
     UnsupportedRow: {
       reason: string;
@@ -7098,6 +7540,39 @@ export interface operations {
         };
       };
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  get_attention: {
+    parameters: {
+      query?: {
+        /**
+         * @description `household` (default), `mine` or `user:<id>`; filters by account
+         *     owner (bills are always listed).
+         */
+        scope?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Data_AttentionView"];
+        };
+      };
+      422: {
         headers: {
           [name: string]: unknown;
         };
@@ -9085,6 +9560,120 @@ export interface operations {
       };
     };
   };
+  describe_authorization: {
+    parameters: {
+      query: {
+        response_type: string;
+        client_id: string;
+        redirect_uri: string;
+        code_challenge: string;
+        code_challenge_method: string;
+        scope?: string;
+        /** @description Handed back to the client unchanged. */
+        state?: string;
+        resource?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Data_AuthorizationView"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  decide_authorization: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AuthorizationDecision"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Data_AuthorizationRedirect"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  list_grants: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Data_Vec_GrantView"];
+        };
+      };
+    };
+  };
+  revoke_grant: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
   list_piggy_banks: {
     parameters: {
       query?: {
@@ -9354,6 +9943,107 @@ export interface operations {
         };
       };
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  capture: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["QuickCaptureRequest"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Data_TransactionGroupView"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  preview_capture: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["QuickCaptureRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Data_CaptureProposal"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  capture_with_photo: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["CaptureForm"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Data_TransactionGroupView"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      422: {
         headers: {
           [name: string]: unknown;
         };
@@ -11815,6 +12505,84 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Data_TransactionGroupView"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  bulk_delete_transactions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BulkDeleteRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Data_BulkDeleteView"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  bulk_update_transactions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BulkUpdateRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Data_BulkUpdateView"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
         };
       };
       422: {

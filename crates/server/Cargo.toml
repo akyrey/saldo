@@ -13,7 +13,7 @@ path = "src/main.rs"
 [dependencies]
 async-trait = "0.1.92"
 axum.workspace = true
-base64ct = { version = "1.8", features = ["alloc"] }
+base64ct.workspace = true
 chrono = { workspace = true, features = ["clock", "std"] }
 clap.workspace = true
 futures-util.workspace = true
@@ -38,6 +38,7 @@ utoipa = { workspace = true, features = ["chrono", "uuid"] }
 utoipa-axum.workspace = true
 uuid.workspace = true
 web-push-native = "0.5"
+url.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
@@ -46,7 +47,6 @@ http-body-util.workspace = true
 tower.workspace = true
 uuid = { workspace = true, features = ["v4"] }
 wiremock.workspace = true
-url = "2"
 
 [lints]
 workspace = true
