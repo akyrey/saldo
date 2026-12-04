@@ -4,6 +4,13 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-12-04
+
+### Security
+
+- Statement import reads spreadsheets with calamine 0.39, which fixes crashes and unbounded memory use on crafted `.xls`, `.xlsb` and `.ods` files (RUSTSEC-2026-0628).
+- curve25519-dalek 5.1.0 (used by Log in with Authentik) fixes a calculation bug on processors with AVX-512 (RUSTSEC-2026-0620).
+
 ## [0.16.1] - 2026-12-04
 
 ### Changed
