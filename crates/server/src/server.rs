@@ -38,6 +38,8 @@ pub fn build_router(state: AppState) -> Router {
         "/api/v1/mcp",
         post(crate::mcp::handle).get(crate::mcp::no_stream),
     );
+    // OAuth discovery, registration and tokens for MCP clients (claude.ai).
+    let router = router.merge(crate::mcp::oauth::router());
     let router = crate::spa::with_web_app(router);
     let router = crate::hardening::protect(router, state.config.public_url.starts_with("https://"));
     // CORS wraps everything, so a preflight is answered before any auth check.

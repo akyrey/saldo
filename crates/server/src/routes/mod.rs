@@ -20,6 +20,7 @@ pub mod goals;
 pub mod health;
 pub mod household;
 pub mod notifications;
+pub mod oauth;
 pub mod oidc;
 pub mod piggy_banks;
 pub mod reconciliations;
@@ -85,6 +86,7 @@ pub fn api_router() -> OpenApiRouter<AppState> {
         .merge(vouchers::router())
         .merge(attention::router())
         .merge(capture::router())
+        .merge(oauth::router())
 }
 
 /// Checks `page` and `per_page` from a query string.

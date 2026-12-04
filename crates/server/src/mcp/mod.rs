@@ -10,9 +10,11 @@
 //! array `json_decode($body, true)` gives in PHP, or Go's `map[string]any`.
 //! We look fields up by name and `match` on the method.
 //!
-//! Every tool is read-only. Only bearer tokens are accepted ([`BearerAuth`]).
+//! Every tool is read-only. Only bearer tokens are accepted ([`BearerAuth`]):
+//! personal access tokens, or OAuth tokens from a connected app ([`oauth`]).
 
 mod calls;
+pub mod oauth;
 mod tools;
 mod transactions;
 

@@ -4762,6 +4762,216 @@
         ]
       }
     },
+    "/api/v1/oauth/authorize": {
+      "get": {
+        "tags": [
+          "oauth"
+        ],
+        "summary": "Checks an authorization request for the consent screen. Errors are\nshown there, never sent to the client's redirect URI.",
+        "operationId": "describe_authorization",
+        "parameters": [
+          {
+            "name": "response_type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "client_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "redirect_uri",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code_challenge",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code_challenge_method",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "description": "Handed back to the client unchanged.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "resource",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_AuthorizationView"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "oauth"
+        ],
+        "summary": "The member's answer. Cookie only (with the CSRF check), so another site\ncannot approve on their behalf.",
+        "operationId": "decide_authorization",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthorizationDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_AuthorizationRedirect"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/oauth/grants": {
+      "get": {
+        "tags": [
+          "oauth"
+        ],
+        "summary": "The caller's connected apps (OAuth clients they approved).",
+        "operationId": "list_grants",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_Vec_GrantView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/oauth/grants/{id}": {
+      "delete": {
+        "tags": [
+          "oauth"
+        ],
+        "summary": "Disconnects an app: its tokens stop working at once.",
+        "operationId": "revoke_grant",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/piggy-banks": {
       "get": {
         "tags": [
@@ -10767,6 +10977,105 @@
           }
         }
       },
+      "AuthorizationDecision": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AuthorizeParams"
+          },
+          {
+            "type": "object",
+            "required": [
+              "approve"
+            ],
+            "properties": {
+              "approve": {
+                "type": "boolean",
+                "description": "`true` to allow, `false` to refuse."
+              }
+            }
+          }
+        ]
+      },
+      "AuthorizationRedirect": {
+        "type": "object",
+        "required": [
+          "redirect_to"
+        ],
+        "properties": {
+          "redirect_to": {
+            "type": "string",
+            "description": "Where the browser goes next: the client's redirect URI with `code`\n(or `error=access_denied`), `state` and `iss`."
+          }
+        }
+      },
+      "AuthorizationView": {
+        "type": "object",
+        "description": "What the consent screen shows.",
+        "required": [
+          "client_name",
+          "redirect_host",
+          "scope"
+        ],
+        "properties": {
+          "client_name": {
+            "type": "string"
+          },
+          "redirect_host": {
+            "type": "string",
+            "description": "The host the browser returns to (`claude.ai`)."
+          },
+          "scope": {
+            "type": "string"
+          }
+        }
+      },
+      "AuthorizeParams": {
+        "type": "object",
+        "description": "The authorization request, as the client put it in the URL.",
+        "required": [
+          "response_type",
+          "client_id",
+          "redirect_uri",
+          "code_challenge",
+          "code_challenge_method"
+        ],
+        "properties": {
+          "client_id": {
+            "type": "string"
+          },
+          "code_challenge": {
+            "type": "string"
+          },
+          "code_challenge_method": {
+            "type": "string"
+          },
+          "redirect_uri": {
+            "type": "string"
+          },
+          "resource": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "response_type": {
+            "type": "string"
+          },
+          "scope": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Handed back to the client unchanged."
+          }
+        }
+      },
       "AutoBudgetRequest": {
         "type": "object",
         "description": "An automatic limit: `amount` per `period`.",
@@ -13293,6 +13602,57 @@
               "password": {
                 "type": "boolean",
                 "description": "Email and password login is allowed."
+              }
+            }
+          }
+        }
+      },
+      "Data_AuthorizationRedirect": {
+        "type": "object",
+        "description": "A single result.",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "redirect_to"
+            ],
+            "properties": {
+              "redirect_to": {
+                "type": "string",
+                "description": "Where the browser goes next: the client's redirect URI with `code`\n(or `error=access_denied`), `state` and `iss`."
+              }
+            }
+          }
+        }
+      },
+      "Data_AuthorizationView": {
+        "type": "object",
+        "description": "A single result.",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What the consent screen shows.",
+            "required": [
+              "client_name",
+              "redirect_host",
+              "scope"
+            ],
+            "properties": {
+              "client_name": {
+                "type": "string"
+              },
+              "redirect_host": {
+                "type": "string",
+                "description": "The host the browser returns to (`claude.ai`)."
+              },
+              "scope": {
+                "type": "string"
               }
             }
           }
@@ -16398,6 +16758,48 @@
           }
         }
       },
+      "Data_Vec_GrantView": {
+        "type": "object",
+        "description": "A single result.",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One connected app of the caller (`GET /oauth/grants`).",
+              "required": [
+                "id",
+                "client_name",
+                "scope",
+                "created_at"
+              ],
+              "properties": {
+                "client_name": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "last_used_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "scope": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
       "Data_Vec_MemberView": {
         "type": "object",
         "description": "A single result.",
@@ -18213,6 +18615,36 @@
               "null"
             ],
             "description": "What each month until the target date must add; `null` without one."
+          }
+        }
+      },
+      "GrantView": {
+        "type": "object",
+        "description": "One connected app of the caller (`GET /oauth/grants`).",
+        "required": [
+          "id",
+          "client_name",
+          "scope",
+          "created_at"
+        ],
+        "properties": {
+          "client_name": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "last_used_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "type": "string"
           }
         }
       },

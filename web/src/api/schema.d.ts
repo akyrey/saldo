@@ -1074,6 +1074,64 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/oauth/authorize": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Checks an authorization request for the consent screen. Errors are
+     *     shown there, never sent to the client's redirect URI.
+     */
+    get: operations["describe_authorization"];
+    put?: never;
+    /**
+     * The member's answer. Cookie only (with the CSRF check), so another site
+     *     cannot approve on their behalf.
+     */
+    post: operations["decide_authorization"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/oauth/grants": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The caller's connected apps (OAuth clients they approved). */
+    get: operations["list_grants"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/oauth/grants/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Disconnects an app: its tokens stop working at once. */
+    delete: operations["revoke_grant"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/piggy-banks": {
     parameters: {
       query?: never;
@@ -2401,6 +2459,36 @@ export interface components {
       /** @description Email and password login is allowed. */
       password: boolean;
     };
+    AuthorizationDecision: components["schemas"]["AuthorizeParams"] & {
+      /** @description `true` to allow, `false` to refuse. */
+      approve: boolean;
+    };
+    AuthorizationRedirect: {
+      /**
+       * @description Where the browser goes next: the client's redirect URI with `code`
+       *     (or `error=access_denied`), `state` and `iss`.
+       */
+      redirect_to: string;
+    };
+    /** @description What the consent screen shows. */
+    AuthorizationView: {
+      client_name: string;
+      /** @description The host the browser returns to (`claude.ai`). */
+      redirect_host: string;
+      scope: string;
+    };
+    /** @description The authorization request, as the client put it in the URL. */
+    AuthorizeParams: {
+      client_id: string;
+      code_challenge: string;
+      code_challenge_method: string;
+      redirect_uri: string;
+      resource?: string | null;
+      response_type: string;
+      scope?: string | null;
+      /** @description Handed back to the client unchanged. */
+      state?: string | null;
+    };
     /** @description An automatic limit: `amount` per `period`. */
     AutoBudgetRequest: {
       /** @description Decimal string, greater than zero. */
@@ -3187,6 +3275,26 @@ export interface components {
         oidc?: components["schemas"]["OidcMethod"] | null;
         /** @description Email and password login is allowed. */
         password: boolean;
+      };
+    };
+    /** @description A single result. */
+    Data_AuthorizationRedirect: {
+      data: {
+        /**
+         * @description Where the browser goes next: the client's redirect URI with `code`
+         *     (or `error=access_denied`), `state` and `iss`.
+         */
+        redirect_to: string;
+      };
+    };
+    /** @description A single result. */
+    Data_AuthorizationView: {
+      /** @description What the consent screen shows. */
+      data: {
+        client_name: string;
+        /** @description The host the browser returns to (`claude.ai`). */
+        redirect_host: string;
+        scope: string;
       };
     };
     /** @description A single result. */
@@ -4150,6 +4258,16 @@ export interface components {
       }[];
     };
     /** @description A single result. */
+    Data_Vec_GrantView: {
+      data: {
+        client_name: string;
+        created_at: string;
+        id: string;
+        last_used_at?: string | null;
+        scope: string;
+      }[];
+    };
+    /** @description A single result. */
     Data_Vec_MemberView: {
       data: {
         display_name: string;
@@ -4675,6 +4793,14 @@ export interface components {
       remaining: string;
       /** @description What each month until the target date must add; `null` without one. */
       required_monthly?: string | null;
+    };
+    /** @description One connected app of the caller (`GET /oauth/grants`). */
+    GrantView: {
+      client_name: string;
+      created_at: string;
+      id: string;
+      last_used_at?: string | null;
+      scope: string;
     };
     Health: {
       /** @description The API version clients speak (`v1`). */
@@ -9425,6 +9551,120 @@ export interface operations {
         };
       };
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  describe_authorization: {
+    parameters: {
+      query: {
+        response_type: string;
+        client_id: string;
+        redirect_uri: string;
+        code_challenge: string;
+        code_challenge_method: string;
+        scope?: string;
+        /** @description Handed back to the client unchanged. */
+        state?: string;
+        resource?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Data_AuthorizationView"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  decide_authorization: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AuthorizationDecision"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Data_AuthorizationRedirect"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  list_grants: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Data_Vec_GrantView"];
+        };
+      };
+    };
+  };
+  revoke_grant: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      404: {
         headers: {
           [name: string]: unknown;
         };
