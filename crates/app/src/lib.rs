@@ -10,6 +10,7 @@ pub mod attachments;
 pub mod attention;
 pub mod bills;
 pub mod budgets;
+pub mod capture;
 pub mod categories;
 pub mod clock;
 pub mod credit_cards;
@@ -54,6 +55,7 @@ use crate::attachments::AttachmentService;
 use crate::attention::AttentionService;
 use crate::bills::BillService;
 use crate::budgets::BudgetService;
+use crate::capture::CaptureService;
 use crate::categories::CategoryService;
 use crate::clock::SharedClock;
 use crate::credit_cards::CreditCardService;
@@ -110,6 +112,7 @@ pub struct App {
     pub saved_views: SavedViewService,
     pub alerts: AlertService,
     pub attention: AttentionService,
+    pub capture: CaptureService,
     pub goals: GoalService,
     pub safe_to_spend: SafeToSpendService,
     pub credit_cards: CreditCardService,
@@ -139,6 +142,13 @@ impl App {
                 pool.clone(),
                 clock.clone(),
                 accounts.clone(),
+                attachments.clone(),
+            ),
+            capture: CaptureService::new(
+                pool.clone(),
+                clock.clone(),
+                accounts.clone(),
+                transactions.clone(),
                 attachments.clone(),
             ),
             accounts,
@@ -216,7 +226,15 @@ impl App {
             self.accounts.clone(),
             attachments.clone(),
         );
+        let capture = CaptureService::new(
+            self.pool.clone(),
+            self.clock.clone(),
+            self.accounts.clone(),
+            self.transactions.clone(),
+            attachments.clone(),
+        );
         Self {
+            capture,
             attachments,
             export,
             snapshots,
