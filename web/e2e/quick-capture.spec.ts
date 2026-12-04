@@ -23,6 +23,14 @@ test("quick add books a line with a new payee", async ({ page }) => {
   await page.screenshot(shot("quick-add"));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot(shot("quick-add-phone"));
+  // The household switch now lives in the More menu.
+  const bar = page.getByRole("navigation", { name: "Main mobile" });
+  {
+    await bar.getByRole("button", { name: "More" }).click();
+    await expect(bar.getByLabel("Scope")).toBeVisible();
+    await page.screenshot(shot("more-menu-phone"));
+    await bar.getByRole("button", { name: "More" }).click();
+  }
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("status")).toContainText("Saved: 4.50 EUR to E2E caffè.");
 
@@ -58,7 +66,7 @@ test("an MCP client connects with OAuth after the member allows it", async ({ pa
     route.fulfill({ status: 200, contentType: "text/plain", body: "back at the client" }),
   );
   await page.goto(`/oauth/authorize?${query.toString()}`);
-  await expect(page.getByText("Connect Claude to Saldo?")).toBeVisible();
+  await expect(page.getByText("Connect Claude (claude.ai) to Saldo?")).toBeVisible();
   await page.screenshot(shot("oauth-consent"));
   await page.getByRole("button", { name: "Allow" }).click();
   await page.waitForURL(/^https:\/\/claude\.ai\//);

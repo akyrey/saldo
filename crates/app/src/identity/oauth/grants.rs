@@ -3,7 +3,7 @@
 
 use chrono::{DateTime, Utc};
 
-use super::{ACCESS_LIFETIME, GrantView, OAuthError, REFRESH_LIFETIME, challenge_of};
+use super::{ACCESS_LIFETIME, GrantView, OAuthError, REFRESH_LIFETIME, challenge_of, is_verifier};
 use crate::clock::{format_timestamp, new_id};
 use crate::ctx::{HouseholdCtx, Role};
 use crate::error::{AppError, parse_stored};
@@ -46,7 +46,7 @@ impl IdentityService {
         if expires_at <= now || row.client_id != client_id || row.redirect_uri != redirect_uri {
             return Err(invalid());
         }
-        if challenge_of(verifier) != row.code_challenge {
+        if !is_verifier(verifier) || challenge_of(verifier) != row.code_challenge {
             return Err(OAuthError::InvalidGrant(
                 "code_verifier does not match".into(),
             ));
@@ -158,13 +158,15 @@ impl IdentityService {
     /// The caller's connected apps, newest first.
     pub async fn list_grants(&self, ctx: &HouseholdCtx) -> Result<Vec<GrantView>, AppError> {
         let (household_id, user_id) = (ctx.household_id.to_string(), ctx.user_id.to_string());
+        let now = format_timestamp(self.clock.now());
         let rows = sqlx::query!(
             "SELECT g.id, c.name, g.scope, g.created_at, g.last_used_at
              FROM oauth_grants g JOIN oauth_clients c ON c.id = g.client_id
-             WHERE g.household_id = ? AND g.user_id = ?
+             WHERE g.household_id = ? AND g.user_id = ? AND g.refresh_expires_at > ?
              ORDER BY g.created_at DESC, g.id DESC",
             household_id,
-            user_id
+            user_id,
+            now
         )
         .fetch_all(&self.pool)
         .await?;

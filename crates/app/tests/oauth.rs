@@ -300,8 +300,8 @@ async fn registrations_are_checked_and_capped() {
         })
         .await;
     assert_eq!(code_of(full.unwrap_err()), "temporarily_unavailable");
-    // A day later the unused ones are cleared away.
-    test.clock.advance(TimeDelta::hours(25));
+    // An hour later the unused ones are cleared away.
+    test.clock.advance(TimeDelta::minutes(61));
     assert!(
         identity
             .register_client(NewClient {
@@ -312,4 +312,34 @@ async fn registrations_are_checked_and_capped() {
             .is_ok()
     );
     assert_eq!(count(&test, "oauth_clients").await, 1);
+}
+
+#[tokio::test]
+async fn a_disconnected_client_is_forgotten_an_hour_later() {
+    let (test, setup) = with_household().await;
+    let client = register(&test).await;
+    let identity = &test.app.identity;
+    let code = identity
+        .approve_authorization(&setup.ctx, &request(&client))
+        .await
+        .unwrap();
+    identity
+        .exchange_code(&client.client_id, &code, CALLBACK, VERIFIER)
+        .await
+        .unwrap();
+    test.clock.advance(TimeDelta::hours(2));
+    register(&test).await;
+    assert_eq!(count(&test, "oauth_clients").await, 2, "connected: kept");
+
+    let grant = identity.list_grants(&setup.ctx).await.unwrap()[0]
+        .id
+        .clone();
+    identity.revoke_grant(&setup.ctx, &grant).await.unwrap();
+    test.clock.advance(TimeDelta::hours(2));
+    register(&test).await;
+    assert_eq!(
+        count(&test, "oauth_clients").await,
+        1,
+        "both old ones are gone"
+    );
 }

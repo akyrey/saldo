@@ -23,13 +23,7 @@ impl IdentityService {
             check_redirect_uri(uri)?;
         }
         let now = self.clock.now();
-        let stale = format_timestamp(now - UNUSED_CLIENT_AGE);
-        sqlx::query!(
-            "DELETE FROM oauth_clients WHERE last_used_at IS NULL AND created_at < ?",
-            stale
-        )
-        .execute(&self.pool)
-        .await?;
+        self.forget_unused_clients(now).await?;
         let count = sqlx::query_scalar!("SELECT COUNT(*) FROM oauth_clients")
             .fetch_one(&self.pool)
             .await?;
@@ -124,6 +118,33 @@ impl IdentityService {
         .await?;
         tx.commit().await.map_err(crate::error::AppError::from)?;
         Ok(code)
+    }
+
+    /// Deletes expired grants, then clients without a grant that nobody
+    /// used for [`UNUSED_CLIENT_AGE`]: never approved, or disconnected.
+    async fn forget_unused_clients(
+        &self,
+        now: chrono::DateTime<chrono::Utc>,
+    ) -> Result<(), OAuthError> {
+        let (now_text, stale) = (
+            format_timestamp(now),
+            format_timestamp(now - UNUSED_CLIENT_AGE),
+        );
+        sqlx::query!(
+            "DELETE FROM oauth_grants WHERE refresh_expires_at <= ?",
+            now_text
+        )
+        .execute(&self.pool)
+        .await?;
+        sqlx::query!(
+            "DELETE FROM oauth_clients
+             WHERE COALESCE(last_used_at, created_at) < ?
+               AND NOT EXISTS (SELECT 1 FROM oauth_grants g WHERE g.client_id = oauth_clients.id)",
+            stale
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
     }
 
     pub(super) async fn client(&self, client_id: &str) -> Result<ClientView, OAuthError> {

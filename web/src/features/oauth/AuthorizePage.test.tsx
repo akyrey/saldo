@@ -37,7 +37,7 @@ describe("AuthorizePage", () => {
     renderApp(`/oauth/authorize${QUERY}`);
     const user = userEvent.setup();
 
-    expect(await screen.findByText("Connect Claude to Saldo?")).toBeInTheDocument();
+    expect(await screen.findByText("Connect Claude (claude.ai) to Saldo?")).toBeInTheDocument();
     expect(screen.getByTestId("oauth-consent")).toHaveTextContent("you go back to claude.ai");
     await user.click(screen.getByRole("button", { name: "Allow" }));
 

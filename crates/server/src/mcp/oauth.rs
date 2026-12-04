@@ -4,6 +4,7 @@
 //! The consent screen's endpoints are in `routes/oauth.rs`.
 
 use axum::extract::State;
+use axum::extract::rejection::FormRejection;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -13,6 +14,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tower_http::cors::{Any, CorsLayer};
 
+use crate::auth::ClientIp;
 use crate::state::AppState;
 
 /// Where the MCP endpoint lives below the public URL.
@@ -98,8 +100,23 @@ struct RegisterBody {
     token_endpoint_auth_method: Option<String>,
 }
 
-/// RFC 7591 Dynamic Client Registration, for public clients only.
-async fn register(State(state): State<AppState>, body: axum::body::Bytes) -> Response {
+/// RFC 7591 Dynamic Client Registration, for public clients only. At most
+/// 10 per IP every 15 minutes (behind a proxy: for everyone together).
+async fn register(
+    State(state): State<AppState>,
+    ClientIp(ip): ClientIp,
+    body: axum::body::Bytes,
+) -> Response {
+    let key = format!(
+        "register:{}",
+        ip.map(|ip| ip.to_string()).unwrap_or_default()
+    );
+    if !state
+        .register_limiter
+        .allow(&[key], std::time::Instant::now())
+    {
+        return oauth_error(&OAuthError::TooManyClients);
+    }
     let Ok(body) = serde_json::from_slice::<RegisterBody>(&body) else {
         return oauth_error(&OAuthError::InvalidClientMetadata(
             "the body is not valid JSON".into(),
@@ -150,7 +167,15 @@ struct TokenForm {
 }
 
 /// The token endpoint (RFC 6749 section 3.2), form-encoded.
-async fn token(State(state): State<AppState>, Form(form): Form<TokenForm>) -> Response {
+async fn token(
+    State(state): State<AppState>,
+    form: Result<Form<TokenForm>, FormRejection>,
+) -> Response {
+    let Ok(Form(form)) = form else {
+        return oauth_error(&OAuthError::InvalidRequest(
+            "send an application/x-www-form-urlencoded body".into(),
+        ));
+    };
     if !resource_ok(&state, form.resource.as_deref()) {
         return oauth_error(&OAuthError::InvalidRequest(
             "resource is not this server's MCP endpoint".into(),

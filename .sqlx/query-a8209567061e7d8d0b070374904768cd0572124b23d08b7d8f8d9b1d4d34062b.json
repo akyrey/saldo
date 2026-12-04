@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM oauth_clients\n             WHERE COALESCE(last_used_at, created_at) < ?\n               AND NOT EXISTS (SELECT 1 FROM oauth_grants g WHERE g.client_id = oauth_clients.id)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "a8209567061e7d8d0b070374904768cd0572124b23d08b7d8f8d9b1d4d34062b"
+}

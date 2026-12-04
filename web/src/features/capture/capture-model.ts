@@ -42,30 +42,22 @@ export function bookedSummary(proposal: CaptureProposal): string {
 // Where the service worker keeps a shared file until this screen takes it.
 export const SHARE_CACHE = "saldo-share";
 export const SHARED_PHOTO = "/capture/shared-photo";
-export const SHARED_TEXT = "/capture/shared-text";
 
-export interface Shared {
-  photo: File | null;
-  text: string;
-}
-
-/** Takes what another app shared (and forgets it), if anything. */
-export async function takeShared(
+/**
+ * Takes the file another app shared (and forgets it), if any. Shared text is
+ * ignored: the line is always typed here, so a page that posts to the share
+ * address cannot fill it in.
+ */
+export async function takeSharedPhoto(
   storage: CacheStorage | undefined = globalThis.caches,
-): Promise<Shared> {
-  if (!storage) return { photo: null, text: "" };
+): Promise<File | null> {
+  if (!storage) return null;
   const cache = await storage.open(SHARE_CACHE);
-  const [photoResponse, textResponse] = await Promise.all([
-    cache.match(SHARED_PHOTO),
-    cache.match(SHARED_TEXT),
-  ]);
-  await Promise.all([cache.delete(SHARED_PHOTO), cache.delete(SHARED_TEXT)]);
-  let photo: File | null = null;
-  if (photoResponse) {
-    const blob = await photoResponse.blob();
-    const name = decodeURIComponent(photoResponse.headers.get("x-filename") ?? "") || "shared";
-    const type = photoResponse.headers.get("content-type") ?? blob.type;
-    photo = new File([blob], name, { type });
-  }
-  return { photo, text: textResponse ? (await textResponse.text()).trim() : "" };
+  const response = await cache.match(SHARED_PHOTO);
+  await cache.delete(SHARED_PHOTO);
+  if (!response) return null;
+  const blob = await response.blob();
+  const name = decodeURIComponent(response.headers.get("x-filename") ?? "") || "shared";
+  const type = response.headers.get("content-type") ?? blob.type;
+  return new File([blob], name, { type });
 }

@@ -18,7 +18,7 @@ import {
   captureForm,
   captureRequest,
   NO_CHOICES,
-  takeShared,
+  takeSharedPhoto,
   type CaptureChoices,
   type CaptureProposal,
   type CaptureRequest,
@@ -61,10 +61,9 @@ export function CapturePage() {
 
   useEffect(() => {
     if (shared !== "1") return;
-    takeShared()
-      .then((found) => {
-        if (found.photo) setPhoto(found.photo);
-        if (found.text) setText((current) => current || found.text);
+    takeSharedPhoto()
+      .then((shared) => {
+        if (shared) setPhoto(shared);
       })
       .catch(() => undefined);
   }, [shared]);

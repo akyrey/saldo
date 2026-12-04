@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT g.id, c.name, g.scope, g.created_at, g.last_used_at\n             FROM oauth_grants g JOIN oauth_clients c ON c.id = g.client_id\n             WHERE g.household_id = ? AND g.user_id = ?\n             ORDER BY g.created_at DESC, g.id DESC",
+  "query": "SELECT g.id, c.name, g.scope, g.created_at, g.last_used_at\n             FROM oauth_grants g JOIN oauth_clients c ON c.id = g.client_id\n             WHERE g.household_id = ? AND g.user_id = ? AND g.refresh_expires_at > ?\n             ORDER BY g.created_at DESC, g.id DESC",
   "describe": {
     "columns": [
       {
@@ -60,7 +60,7 @@
       }
     ],
     "parameters": {
-      "Right": 2
+      "Right": 3
     },
     "nullable": [
       false,
@@ -70,5 +70,5 @@
       true
     ]
   },
-  "hash": "a910a5ca7e522e9edf3195335df7cdad8efdf4239fa6638af7369af5d5921165"
+  "hash": "e13106952979aa26d6d08d100a90c5a3fb4055171c68f06192a7af4a57031601"
 }

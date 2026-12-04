@@ -5,8 +5,7 @@ import {
   captureRequest,
   NO_CHOICES,
   SHARED_PHOTO,
-  SHARED_TEXT,
-  takeShared,
+  takeSharedPhoto,
   type CaptureProposal,
 } from "./capture-model";
 
@@ -53,7 +52,7 @@ describe("capture model", () => {
     expect(bookedSummary({ ...PROPOSAL, kind: "deposit" })).toBe("4.50 EUR from caffè");
   });
 
-  it("takes a shared photo and text once", async () => {
+  it("takes a shared photo once", async () => {
     const storage = fakeCaches({
       [SHARED_PHOTO]: new Response(new Blob(["img"], { type: "image/png" }), {
         headers: {
@@ -61,13 +60,11 @@ describe("capture model", () => {
           "x-filename": encodeURIComponent("scontrino 1.png"),
         },
       }),
-      [SHARED_TEXT]: new Response(" 12 farmacia "),
     });
-    const first = await takeShared(storage);
-    expect(first.photo?.name).toBe("scontrino 1.png");
-    expect(first.photo?.type).toBe("image/png");
-    expect(first.text).toBe("12 farmacia");
-    expect(await takeShared(storage)).toEqual({ photo: null, text: "" });
-    expect(await takeShared(undefined)).toEqual({ photo: null, text: "" });
+    const photo = await takeSharedPhoto(storage);
+    expect(photo?.name).toBe("scontrino 1.png");
+    expect(photo?.type).toBe("image/png");
+    expect(await takeSharedPhoto(storage)).toBeNull();
+    expect(await takeSharedPhoto(undefined)).toBeNull();
   });
 });

@@ -20,8 +20,9 @@ pub use grants::TokenSet;
 pub const OAUTH_SCOPE: &str = "mcp";
 /// Registrations kept at most (they are anonymous).
 pub const MAX_CLIENTS: i64 = 100;
-/// A registration never used for this long is deleted when another arrives.
-pub const UNUSED_CLIENT_AGE: TimeDelta = TimeDelta::hours(24);
+/// A registration without a connection, unused for this long, is deleted
+/// when another arrives (a client registers and connects within minutes).
+pub const UNUSED_CLIENT_AGE: TimeDelta = TimeDelta::hours(1);
 pub const CODE_LIFETIME: TimeDelta = TimeDelta::minutes(5);
 pub const ACCESS_LIFETIME: TimeDelta = TimeDelta::hours(1);
 /// Counted from the refresh token's last use.
@@ -142,6 +143,14 @@ fn is_challenge(text: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
+/// RFC 7636: a verifier is 43 to 128 unreserved characters.
+fn is_verifier(text: &str) -> bool {
+    (43..=128).contains(&text.len())
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~'))
+}
+
 /// RFC 7636: base64url(SHA-256(verifier)) without padding.
 fn challenge_of(verifier: &str) -> String {
     use base64ct::{Base64UrlUnpadded, Encoding};
@@ -154,7 +163,12 @@ fn client_name(name: Option<&str>) -> Result<String, OAuthError> {
         .map(str::trim)
         .filter(|n| !n.is_empty())
         .unwrap_or("MCP client");
-    if name.chars().count() > MAX_NAME_CHARS || name.chars().any(char::is_control) {
+    // Bidirectional controls could make the name read as something else.
+    let tricky = |c: char| {
+        c.is_control()
+            || matches!(c, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+    };
+    if name.chars().count() > MAX_NAME_CHARS || name.chars().any(tricky) {
         return Err(OAuthError::InvalidClientMetadata(
             "client_name must be at most 100 plain characters".into(),
         ));
@@ -197,6 +211,10 @@ mod tests {
         assert_eq!(challenge, "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
         assert!(is_challenge(&challenge));
         assert!(!is_challenge("short"));
+        assert!(is_verifier(&"a".repeat(43)));
+        assert!(!is_verifier(&"a".repeat(42)));
+        assert!(!is_verifier(&"a".repeat(129)));
+        assert!(!is_verifier(&format!("{}!", "a".repeat(43))));
     }
 
     #[test]
@@ -205,5 +223,6 @@ mod tests {
         assert_eq!(client_name(Some(" Claude ")).unwrap(), "Claude");
         assert!(client_name(Some(&"x".repeat(101))).is_err());
         assert!(client_name(Some("a\nb")).is_err());
+        assert!(client_name(Some("Claude\u{202E}ia.edualc")).is_err());
     }
 }

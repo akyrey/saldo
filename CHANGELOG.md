@@ -15,6 +15,10 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 - Share a receipt photo or PDF to the installed app on Android or desktop Chrome: quick add opens with it attached.
 - claude.ai connectors (web and phone): Saldo's MCP server supports OAuth. Add `https://<your Saldo>/api/v1/mcp` as a custom connector and approve it in Saldo. Connected apps are listed under More > Sessions, where they can be disconnected. Saldo must be reachable from the internet for this.
 
+### Changed
+
+- The Household / Mine / member switch moved into the More menu ("Show"), so the header fits on one line on a phone. While it shows something other than the household, a chip in the header names it; tap the chip to go back to the household.
+
 ## [0.15.0] - 2026-12-01
 
 ### Added

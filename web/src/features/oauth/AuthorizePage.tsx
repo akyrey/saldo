@@ -46,9 +46,12 @@ export function AuthorizePage() {
   return (
     <Card className="mx-auto max-w-md" data-testid="oauth-consent">
       <CardHeader>
-        <CardTitle>Connect {client} to Saldo?</CardTitle>
+        <CardTitle>
+          Connect {client} ({host}) to Saldo?
+        </CardTitle>
         <CardDescription>
-          After you choose, you go back to <strong>{host}</strong>.
+          After you choose, you go back to <strong className="text-foreground">{host}</strong>.
+          Allow only if you started this from {host} yourself.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 text-sm">
