@@ -5212,6 +5212,156 @@
         ]
       }
     },
+    "/api/v1/quick-capture": {
+      "post": {
+        "tags": [
+          "quick-capture"
+        ],
+        "summary": "Books the line as a transaction; a new payee is created.",
+        "operationId": "capture",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuickCaptureRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_TransactionGroupView"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/quick-capture/preview": {
+      "post": {
+        "tags": [
+          "quick-capture"
+        ],
+        "summary": "What saving would book (account, payee, category), without saving.",
+        "operationId": "preview_capture",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuickCaptureRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_CaptureProposal"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/quick-capture/with-photo": {
+      "post": {
+        "tags": [
+          "quick-capture"
+        ],
+        "summary": "Like `POST /quick-capture`, as a multipart form with a `photo` attached\nto the new transaction.",
+        "operationId": "capture_with_photo",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_TransactionGroupView"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/reconciliations/{id}": {
       "delete": {
         "tags": [
@@ -11433,6 +11583,137 @@
           }
         }
       },
+      "CaptureForm": {
+        "type": "object",
+        "description": "The multipart form (documentation only; the handler reads the parts).",
+        "required": [
+          "photo"
+        ],
+        "properties": {
+          "account": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "account_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "amount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "budget_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "category_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payee": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "photo": {
+            "type": "string",
+            "format": "binary",
+            "description": "The receipt (an image or PDF, at most 20 MiB)."
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "CaptureProposal": {
+        "type": "object",
+        "description": "What saving would book.",
+        "required": [
+          "kind",
+          "date",
+          "amount",
+          "currency",
+          "account",
+          "payee",
+          "description"
+        ],
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "The household's own account the money leaves (or reaches)."
+          },
+          "amount": {
+            "type": "string",
+            "description": "A decimal string in `currency`."
+          },
+          "budget": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NamedRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`withdrawal` or `deposit`."
+          },
+          "payee": {
+            "$ref": "#/components/schemas/PayeeRef"
+          }
+        }
+      },
       "CardCycleDetailView": {
         "allOf": [
           {
@@ -13511,6 +13792,74 @@
                   "$ref": "#/components/schemas/TransactionGroupView"
                 },
                 "description": "The groups that changed, as saved (after rules ran), in request order."
+              }
+            }
+          }
+        }
+      },
+      "Data_CaptureProposal": {
+        "type": "object",
+        "description": "A single result.",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What saving would book.",
+            "required": [
+              "kind",
+              "date",
+              "amount",
+              "currency",
+              "account",
+              "payee",
+              "description"
+            ],
+            "properties": {
+              "account": {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The household's own account the money leaves (or reaches)."
+              },
+              "amount": {
+                "type": "string",
+                "description": "A decimal string in `currency`."
+              },
+              "budget": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/NamedRef"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "category": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/NamedRef"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "currency": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "description": "`withdrawal` or `deposit`."
+              },
+              "payee": {
+                "$ref": "#/components/schemas/PayeeRef"
               }
             }
           }
@@ -19907,6 +20256,22 @@
           }
         }
       },
+      "NamedRef": {
+        "type": "object",
+        "description": "An account, category or budget by ID and name.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "NetWorthCurrency": {
         "type": "object",
         "required": [
@@ -20157,6 +20522,24 @@
             "type": "string",
             "format": "uuid",
             "description": "The split that paid this period."
+          }
+        }
+      },
+      "PayeeRef": {
+        "type": "object",
+        "description": "The payee (or payer, for income); `id` is `None` when saving would\ncreate it.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
           }
         }
       },
@@ -20717,6 +21100,78 @@
           },
           "updated_at": {
             "type": "string"
+          }
+        }
+      },
+      "QuickCaptureRequest": {
+        "type": "object",
+        "description": "A line of `text` (`4.50 caffè satispay`), or an `amount` and a `payee`.",
+        "properties": {
+          "account": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "An account's name or part of it (a Wallet card name)."
+          },
+          "account_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "amount": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Instead of `text`: the amount as text (`€4,50`, `+1200` for income)."
+          },
+          "budget_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Saving only: replaces the proposed budget."
+          },
+          "category_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Saving only: replaces the proposed category."
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Overrides a date in the text; default today (household time)."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Saving only: replaces the proposed description."
+          },
+          "payee": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "With `amount`: who was paid (a Wallet merchant)."
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Amount, payee, optionally an account word and a date, in any order."
           }
         }
       },

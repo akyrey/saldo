@@ -8,6 +8,7 @@ pub mod auth;
 pub mod balances;
 pub mod bills;
 pub mod budgets;
+pub mod capture;
 pub mod categories;
 pub mod credit_cards;
 pub mod currencies;
@@ -83,6 +84,7 @@ pub fn api_router() -> OpenApiRouter<AppState> {
         .merge(enrichment::router())
         .merge(vouchers::router())
         .merge(attention::router())
+        .merge(capture::router())
 }
 
 /// Checks `page` and `per_page` from a query string.

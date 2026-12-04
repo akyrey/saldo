@@ -1145,6 +1145,60 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/quick-capture": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Books the line as a transaction; a new payee is created. */
+    post: operations["capture"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/quick-capture/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** What saving would book (account, payee, category), without saving. */
+    post: operations["preview_capture"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/quick-capture/with-photo": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Like `POST /quick-capture`, as a multipart form with a `photo` attached
+     *     to the new transaction.
+     */
+    post: operations["capture_with_photo"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/reconciliations/{id}": {
     parameters: {
       query?: never;
@@ -2593,6 +2647,42 @@ export interface components {
       /** @description The groups that changed, as saved (after rules ran), in request order. */
       updated: components["schemas"]["TransactionGroupView"][];
     };
+    /** @description The multipart form (documentation only; the handler reads the parts). */
+    CaptureForm: {
+      account?: string | null;
+      /** Format: uuid */
+      account_id?: string | null;
+      amount?: string | null;
+      /** Format: uuid */
+      budget_id?: string | null;
+      /** Format: uuid */
+      category_id?: string | null;
+      /** Format: date */
+      date?: string | null;
+      description?: string | null;
+      payee?: string | null;
+      /**
+       * Format: binary
+       * @description The receipt (an image or PDF, at most 20 MiB).
+       */
+      photo: string;
+      text?: string | null;
+    };
+    /** @description What saving would book. */
+    CaptureProposal: {
+      /** @description The household's own account the money leaves (or reaches). */
+      account: components["schemas"]["NamedRef"];
+      /** @description A decimal string in `currency`. */
+      amount: string;
+      budget?: components["schemas"]["NamedRef"] | null;
+      category?: components["schemas"]["NamedRef"] | null;
+      currency: string;
+      date: string;
+      description: string;
+      /** @description `withdrawal` or `deposit`. */
+      kind: string;
+      payee: components["schemas"]["PayeeRef"];
+    };
     /** @description One month with the transactions that count toward it. */
     CardCycleDetailView: components["schemas"]["CardCycleView"] & {
       /**
@@ -3258,6 +3348,24 @@ export interface components {
         unchanged: number;
         /** @description The groups that changed, as saved (after rules ran), in request order. */
         updated: components["schemas"]["TransactionGroupView"][];
+      };
+    };
+    /** @description A single result. */
+    Data_CaptureProposal: {
+      /** @description What saving would book. */
+      data: {
+        /** @description The household's own account the money leaves (or reaches). */
+        account: components["schemas"]["NamedRef"];
+        /** @description A decimal string in `currency`. */
+        amount: string;
+        budget?: components["schemas"]["NamedRef"] | null;
+        category?: components["schemas"]["NamedRef"] | null;
+        currency: string;
+        date: string;
+        description: string;
+        /** @description `withdrawal` or `deposit`. */
+        kind: string;
+        payee: components["schemas"]["PayeeRef"];
       };
     };
     /** @description A single result. */
@@ -5155,6 +5263,11 @@ export interface components {
     MergeTagsRequest: {
       merges: components["schemas"]["TagMergeRequest"][];
     };
+    /** @description An account, category or budget by ID and name. */
+    NamedRef: {
+      id: string;
+      name: string;
+    };
     NetWorthCurrency: {
       currency: string;
       intervals: components["schemas"]["NetWorthInterval"][];
@@ -5231,6 +5344,14 @@ export interface components {
        * @description The split that paid this period.
        */
       split_id: string;
+    };
+    /**
+     * @description The payee (or payer, for income); `id` is `None` when saving would
+     *     create it.
+     */
+    PayeeRef: {
+      id?: string | null;
+      name: string;
     };
     PiggyBankAccountView: {
       account_id: string;
@@ -5405,6 +5526,36 @@ export interface components {
       part_accounts: Record<string, never>;
       transfer_rules: components["schemas"]["TransferRule"][];
       updated_at: string;
+    };
+    /** @description A line of `text` (`4.50 caffè satispay`), or an `amount` and a `payee`. */
+    QuickCaptureRequest: {
+      /** @description An account's name or part of it (a Wallet card name). */
+      account?: string | null;
+      /** Format: uuid */
+      account_id?: string | null;
+      /** @description Instead of `text`: the amount as text (`€4,50`, `+1200` for income). */
+      amount?: string | null;
+      /**
+       * Format: uuid
+       * @description Saving only: replaces the proposed budget.
+       */
+      budget_id?: string | null;
+      /**
+       * Format: uuid
+       * @description Saving only: replaces the proposed category.
+       */
+      category_id?: string | null;
+      /**
+       * Format: date
+       * @description Overrides a date in the text; default today (household time).
+       */
+      date?: string | null;
+      /** @description Saving only: replaces the proposed description. */
+      description?: string | null;
+      /** @description With `amount`: who was paid (a Wallet merchant). */
+      payee?: string | null;
+      /** @description Amount, payee, optionally an account word and a date, in any order. */
+      text?: string | null;
     };
     /** @description What reconciling up to a date starts from. */
     ReconciliationDraftView: {
@@ -9552,6 +9703,107 @@ export interface operations {
         };
       };
       401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  capture: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["QuickCaptureRequest"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Data_TransactionGroupView"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  preview_capture: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["QuickCaptureRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Data_CaptureProposal"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  capture_with_photo: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["CaptureForm"];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Data_TransactionGroupView"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      422: {
         headers: {
           [name: string]: unknown;
         };
