@@ -235,6 +235,9 @@ pub struct FireRequest {
 
 /// Creates the transaction for `date` now. Idempotent: a second call for
 /// the same date returns the existing group with 200 and `created: false`.
+/// On a date the schedule does not have, the new transaction stands in for
+/// the earliest scheduled date not created yet (`replaces`), which the
+/// scheduler then skips.
 #[utoipa::path(post, path = "/recurrences/{id}/fire", tag = "recurrences", params(("id" = Uuid, Path)), request_body = FireRequest,
     responses((status = 201, body = Data<RecurrenceFiredView>), (status = 200, body = Data<RecurrenceFiredView>),
         (status = 404, body = ErrorEnvelope), (status = 422, body = ErrorEnvelope)),
@@ -252,7 +255,7 @@ pub async fn fire_recurrence(
     let view = state
         .app
         .recurrences
-        .fire(&auth.ctx, Origin::Api, RecurrenceId(id), date)
+        .fire_early(&auth.ctx, Origin::Api, RecurrenceId(id), date)
         .await?;
     let status = if view.created {
         StatusCode::CREATED

@@ -621,3 +621,57 @@ async fn fired_groups_run_the_rules_only_when_the_recurrence_asks() {
     assert!(!again.created);
     assert_eq!(again.group.id, ruled.group.id);
 }
+
+#[tokio::test]
+async fn firing_early_by_hand_stands_in_for_the_next_scheduled_date() {
+    let f = fixture().await;
+    // Monthly on the 20th; today is 13 November.
+    let view = create(&f, input(&f, date(1), vec![repetition("monthly", "20")])).await;
+    let service = &f.test.app.recurrences;
+
+    let fired = service
+        .fire_early(&f.ctx, Origin::Api, id(&view), date(13))
+        .await
+        .unwrap();
+
+    assert!(fired.created);
+    assert_eq!(fired.replaces.as_deref(), Some("2026-11-20"));
+    f.test.clock.advance(TimeDelta::days(10));
+    assert!(service.fire_due(&f.ctx).await.unwrap().fired.is_empty());
+    f.test.clock.advance(TimeDelta::days(30));
+    let report = service.fire_due(&f.ctx).await.unwrap();
+    let dates: Vec<_> = report.fired.iter().map(|v| v.date.as_str()).collect();
+    assert_eq!(dates, ["2026-12-20"]);
+    assert_eq!(group_count(&f).await, 2);
+}
+
+#[tokio::test]
+async fn firing_by_hand_on_a_scheduled_date_or_twice_skips_nothing_more() {
+    let f = fixture().await;
+    let view = create(&f, input(&f, date(1), vec![repetition("monthly", "13")])).await;
+    let service = &f.test.app.recurrences;
+
+    // Today is a scheduled date: the scheduler would create the same one.
+    let fired = service
+        .fire_early(&f.ctx, Origin::Api, id(&view), date(13))
+        .await
+        .unwrap();
+    assert_eq!(fired.replaces, None);
+    let again = service
+        .fire_early(&f.ctx, Origin::Api, id(&view), date(13))
+        .await
+        .unwrap();
+    assert!(!again.created);
+    assert_eq!(again.replaces, None);
+
+    f.test.clock.advance(TimeDelta::days(30));
+    let report = service.fire_due(&f.ctx).await.unwrap();
+    let created: Vec<_> = report
+        .fired
+        .iter()
+        .filter(|v| v.created)
+        .map(|v| v.date.as_str())
+        .collect();
+    assert_eq!(created, ["2026-12-13"]);
+    assert_eq!(group_count(&f).await, 2);
+}

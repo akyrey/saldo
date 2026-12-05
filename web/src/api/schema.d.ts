@@ -1342,6 +1342,9 @@ export interface paths {
     /**
      * Creates the transaction for `date` now. Idempotent: a second call for
      *     the same date returns the existing group with 200 and `created: false`.
+     *     On a date the schedule does not have, the new transaction stands in for
+     *     the earliest scheduled date not created yet (`replaces`), which the
+     *     scheduler then skips.
      */
     post: operations["fire_recurrence"];
     delete?: never;
@@ -3924,6 +3927,12 @@ export interface components {
         date: string;
         group: components["schemas"]["TransactionGroupView"];
         recurrence_id: string;
+        /**
+         * @description The scheduled date this firing stands in for, which the scheduler
+         *     then skips (only for a new firing by hand on a date the schedule
+         *     does not have).
+         */
+        replaces?: string | null;
       };
     };
     /** @description A single result. */
@@ -5733,6 +5742,12 @@ export interface components {
       date: string;
       group: components["schemas"]["TransactionGroupView"];
       recurrence_id: string;
+      /**
+       * @description The scheduled date this firing stands in for, which the scheduler
+       *     then skips (only for a new firing by hand on a date the schedule
+       *     does not have).
+       */
+      replaces?: string | null;
     };
     RecurrenceRequest: {
       /** @description Default true. */

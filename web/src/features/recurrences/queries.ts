@@ -7,6 +7,7 @@ export type Recurrence = components["schemas"]["RecurrenceView"];
 export type Repetition = components["schemas"]["RepetitionView"];
 export type RecurrenceRequest = components["schemas"]["RecurrenceRequest"];
 export type PreviewRequest = components["schemas"]["PreviewRequest"];
+export type RecurrenceFired = components["schemas"]["RecurrenceFiredView"];
 
 export const recurrencesQuery = queryOptions({
   queryKey: ["recurrences"],

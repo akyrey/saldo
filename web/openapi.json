@@ -5935,7 +5935,7 @@
         "tags": [
           "recurrences"
         ],
-        "summary": "Creates the transaction for `date` now. Idempotent: a second call for\nthe same date returns the existing group with 200 and `created: false`.",
+        "summary": "Creates the transaction for `date` now. Idempotent: a second call for\nthe same date returns the existing group with 200 and `created: false`.\nOn a date the schedule does not have, the new transaction stands in for\nthe earliest scheduled date not created yet (`replaces`), which the\nscheduler then skips.",
         "operationId": "fire_recurrence",
         "parameters": [
           {
@@ -15625,6 +15625,13 @@
               },
               "recurrence_id": {
                 "type": "string"
+              },
+              "replaces": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The scheduled date this firing stands in for, which the scheduler\nthen skips (only for a new firing by hand on a date the schedule\ndoes not have)."
               }
             }
           }
@@ -21742,6 +21749,13 @@
           },
           "recurrence_id": {
             "type": "string"
+          },
+          "replaces": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The scheduled date this firing stands in for, which the scheduler\nthen skips (only for a new firing by hand on a date the schedule\ndoes not have)."
           }
         }
       },

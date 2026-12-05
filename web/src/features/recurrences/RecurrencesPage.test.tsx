@@ -80,7 +80,15 @@ describe("RecurrencesPage", () => {
   });
 
   it("lists recurrences with their schedule and fires one now", async () => {
-    const fired = { data: { recurrence_id: "r1", date: "2026-11-13", created: true, group: {} } };
+    const fired = {
+      data: {
+        recurrence_id: "r1",
+        date: "2026-11-13",
+        created: true,
+        replaces: "2026-12-01",
+        group: {},
+      },
+    };
     const seen = api({ "POST /api/v1/recurrences/r1/fire": json(201, fired) });
     renderApp("/recurrences");
     const item = await screen.findByRole("listitem", { name: "Rent" });
@@ -91,7 +99,7 @@ describe("RecurrencesPage", () => {
 
     await userEvent.click(within(item).getByRole("button", { name: /create today/i }));
     expect(await within(item).findByRole("status")).toHaveTextContent(
-      "Created the transaction for 2026-11-13.",
+      "Created the transaction for 2026-11-13. It replaces the one scheduled for 2026-12-01, which will not be created.",
     );
     expect(await bodyOf(seen, "POST", "/api/v1/recurrences/r1/fire")).toEqual({});
   });

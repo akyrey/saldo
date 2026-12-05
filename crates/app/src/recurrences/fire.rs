@@ -3,7 +3,7 @@
 
 use chrono::{Days, NaiveDate};
 use saldo_core::RecurrenceId;
-use saldo_core::recurrence::occurrences;
+use saldo_core::recurrence::{RecurrenceSchedule, occurrences};
 use serde::Serialize;
 use serde_json::Map;
 use sqlx::SqliteConnection;
@@ -27,6 +27,10 @@ pub struct RecurrenceFiredView {
     pub date: String,
     /// False when the recurrence had already fired on this date.
     pub created: bool,
+    /// The scheduled date this firing stands in for, which the scheduler
+    /// then skips (only for a new firing by hand on a date the schedule
+    /// does not have).
+    pub replaces: Option<String>,
     pub group: TransactionGroupView,
 }
 
@@ -68,6 +72,31 @@ impl RecurrenceService {
         Ok(result)
     }
 
+    /// A firing by hand ("create today's transaction"): like [`Self::fire`],
+    /// but when it creates a group on a date the schedule does not have, it
+    /// stands in for the earliest scheduled date not handled yet, which the
+    /// scheduler then skips. A date already behind the scheduler's progress
+    /// replaces nothing. One database transaction.
+    pub async fn fire_early(
+        &self,
+        ctx: &HouseholdCtx,
+        origin: Origin,
+        id: RecurrenceId,
+        date: NaiveDate,
+    ) -> Result<RecurrenceFiredView, AppError> {
+        let mut tx = crate::db::begin(&self.pool).await?;
+        let row = find(&mut tx, ctx, id).await?;
+        let replaces = stand_in_for(&mut tx, &row, date).await?;
+        let mut view = self.fire_in(&mut tx, ctx, origin, id, date).await?;
+        if let Some(replaced) = replaces.filter(|_| view.created) {
+            self.mark_fired_through_in(&mut tx, ctx, id, replaced)
+                .await?;
+            view.replaces = Some(replaced.to_string());
+        }
+        tx.commit().await?;
+        Ok(view)
+    }
+
     /// Like [`Self::fire`], inside the caller's transaction.
     pub async fn fire_in(
         &self,
@@ -98,6 +127,7 @@ impl RecurrenceService {
             recurrence_id: row.id.clone(),
             date: date.to_string(),
             created,
+            replaces: None,
             group,
         };
         if !created {
@@ -195,6 +225,15 @@ async fn due_dates(
     row: &RecurrenceRow,
     today: NaiveDate,
 ) -> Result<Vec<NaiveDate>, AppError> {
+    let (schedule, from) = unhandled(conn, row).await?;
+    Ok(occurrences(&schedule, from, today))
+}
+
+/// The schedule and the first date the runner has not handled yet.
+async fn unhandled(
+    conn: &mut SqliteConnection,
+    row: &RecurrenceRow,
+) -> Result<(RecurrenceSchedule, NaiveDate), AppError> {
     let repetitions = repo::repetitions(&mut *conn, &row.household_id, &row.id).await?;
     let schedule = stored_schedule(row, &repetitions)?;
     let from = match row.fired_through.as_deref() {
@@ -203,7 +242,27 @@ async fn due_dates(
             .unwrap_or(NaiveDate::MAX),
         None => schedule.first_date,
     };
-    Ok(occurrences(&schedule, from, today))
+    Ok((schedule, from))
+}
+
+/// The scheduled date a firing by hand on `date` replaces: the earliest one
+/// not handled yet (looking five years ahead), unless `date` is itself a
+/// scheduled date or already behind the runner's progress (a date before
+/// the first one still counts: paying the first one early).
+async fn stand_in_for(
+    conn: &mut SqliteConnection,
+    row: &RecurrenceRow,
+    date: NaiveDate,
+) -> Result<Option<NaiveDate>, AppError> {
+    let (schedule, from) = unhandled(conn, row).await?;
+    let behind = row.fired_through.is_some() && date < from;
+    if behind || occurrences(&schedule, date, date).contains(&date) {
+        return Ok(None);
+    }
+    let to = from
+        .checked_add_months(chrono::Months::new(12 * PREVIEW_YEARS))
+        .unwrap_or(NaiveDate::MAX);
+    Ok(occurrences(&schedule, from, to).first().copied())
 }
 
 /// The group a firing on `date` creates: the template splits, dated `date`,

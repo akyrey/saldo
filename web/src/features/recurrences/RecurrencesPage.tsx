@@ -14,7 +14,21 @@ import { cn } from "@/lib/utils";
 import { accountsQuery } from "@/features/accounts/queries";
 import { partitionByActive } from "@/features/shared/active";
 import { describeRepetition, fromRecurrence, toRequest } from "./recurrence-model";
-import { fireRecurrence, recurrencesQuery, replaceRecurrence, type Recurrence } from "./queries";
+import {
+  fireRecurrence,
+  recurrencesQuery,
+  replaceRecurrence,
+  type Recurrence,
+  type RecurrenceFired,
+} from "./queries";
+
+function firedMessage(fired: RecurrenceFired): string {
+  if (!fired.created) return `Already created for ${fired.date}.`;
+  const created = `Created the transaction for ${fired.date}.`;
+  return fired.replaces
+    ? `${created} It replaces the one scheduled for ${fired.replaces}, which will not be created.`
+    : created;
+}
 
 function RecurrenceItem({
   recurrence,
@@ -28,11 +42,7 @@ function RecurrenceItem({
   const fire = useMutation({
     mutationFn: () => fireRecurrence(recurrence.id),
     onSuccess: async (result) => {
-      setMessage(
-        result.data.created
-          ? `Created the transaction for ${result.data.date}.`
-          : `Already created for ${result.data.date}.`,
-      );
+      setMessage(firedMessage(result.data));
       await Promise.all(
         ["recurrences", "transactions", "balances"].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
