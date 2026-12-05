@@ -30,7 +30,7 @@ pub struct CategoryMerge {
 
 /// The outcome of a merge: the target as saved and how many transaction
 /// splits moved to it.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
 pub struct CategoryMergeView {
     pub category: CategoryView,
     pub splits_moved: i64,

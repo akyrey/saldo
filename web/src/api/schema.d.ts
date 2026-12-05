@@ -781,6 +781,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/categories/merge": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Moves every use of the source categories (splits, recurrences, templates,
+     *     rules, statement lines, saved views) to the target, then deletes the
+     *     sources, in one transaction. The target keeps its name and takes a
+     *     source's notes and colour where it has none.
+     */
+    post: operations["merge_categories"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/categories/{id}": {
     parameters: {
       query?: never;
@@ -2913,6 +2935,15 @@ export interface components {
       months: number;
       to: string;
     };
+    /**
+     * @description The outcome of a merge: the target as saved and how many transaction
+     *     splits moved to it.
+     */
+    CategoryMergeView: {
+      category: components["schemas"]["CategoryView"];
+      /** Format: int64 */
+      splits_moved: number;
+    };
     CategoryPatch: {
       /** @description A palette colour name (see `POST /categories`); `null` clears it. */
       color?: string | null;
@@ -3536,6 +3567,18 @@ export interface components {
          */
         months: number;
         to: string;
+      };
+    };
+    /** @description A single result. */
+    Data_CategoryMergeView: {
+      /**
+       * @description The outcome of a merge: the target as saved and how many transaction
+       *     splits moved to it.
+       */
+      data: {
+        category: components["schemas"]["CategoryView"];
+        /** Format: int64 */
+        splits_moved: number;
       };
     };
     /** @description A single result. */
@@ -5413,6 +5456,12 @@ export interface components {
       joined_at: string;
       role: components["schemas"]["Role"];
       user_id: string;
+    };
+    /** @description Fold every category in `sources` into `into`. */
+    MergeCategoriesRequest: {
+      /** Format: uuid */
+      into: string;
+      sources: string[];
     };
     MergeTagsRequest: {
       merges: components["schemas"]["TagMergeRequest"][];
@@ -8754,6 +8803,45 @@ export interface operations {
         };
       };
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  merge_categories: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MergeCategoriesRequest"];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Data_CategoryMergeView"];
+        };
+      };
+      404: {
         headers: {
           [name: string]: unknown;
         };

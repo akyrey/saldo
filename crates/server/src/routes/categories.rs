@@ -1,9 +1,11 @@
-//! `/categories`: CRUD.
+//! `/categories`: CRUD and merging.
 
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use saldo_app::categories::{CategoryUpdate, CategoryView, NewCategory};
+use saldo_app::categories::{
+    CategoryMerge, CategoryMergeView, CategoryUpdate, CategoryView, NewCategory,
+};
 use saldo_app::ctx::Origin;
 use saldo_core::CategoryId;
 use serde::Deserialize;
@@ -23,6 +25,7 @@ pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(list_categories, create_category))
         .routes(routes!(get_category, update_category, delete_category))
+        .routes(routes!(merge_categories))
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
@@ -139,4 +142,35 @@ pub async fn delete_category(
         .delete(&auth.ctx, Origin::Api, CategoryId(id))
         .await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Fold every category in `sources` into `into`.
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct MergeCategoriesRequest {
+    pub into: Uuid,
+    pub sources: Vec<Uuid>,
+}
+
+/// Moves every use of the source categories (splits, recurrences, templates,
+/// rules, statement lines, saved views) to the target, then deletes the
+/// sources, in one transaction. The target keeps its name and takes a
+/// source's notes and colour where it has none.
+#[utoipa::path(post, path = "/categories/merge", tag = "categories", request_body = MergeCategoriesRequest,
+    responses((status = 200, body = Data<CategoryMergeView>), (status = 404, body = ErrorEnvelope), (status = 422, body = ErrorEnvelope)),
+    security(("bearer" = []), ("cookie" = [])))]
+pub async fn merge_categories(
+    State(state): State<AppState>,
+    Auth(auth): Auth,
+    ApiJson(body): ApiJson<MergeCategoriesRequest>,
+) -> Result<Json<Data<CategoryMergeView>>, ApiError> {
+    let merge = CategoryMerge {
+        into: CategoryId(body.into),
+        sources: body.sources.into_iter().map(CategoryId).collect(),
+    };
+    let view = state
+        .app
+        .categories
+        .merge(&auth.ctx, Origin::Api, merge)
+        .await?;
+    Ok(Json(Data::new(view)))
 }

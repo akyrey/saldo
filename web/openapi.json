@@ -3523,6 +3523,62 @@
         ]
       }
     },
+    "/api/v1/categories/merge": {
+      "post": {
+        "tags": [
+          "categories"
+        ],
+        "summary": "Moves every use of the source categories (splits, recurrences, templates,\nrules, statement lines, saved views) to the target, then deletes the\nsources, in one transaction. The target keeps its name and takes a\nsource's notes and colour where it has none.",
+        "operationId": "merge_categories",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeCategoriesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_CategoryMergeView"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/categories/{id}": {
       "get": {
         "tags": [
@@ -12415,6 +12471,23 @@
           }
         }
       },
+      "CategoryMergeView": {
+        "type": "object",
+        "description": "The outcome of a merge: the target as saved and how many transaction\nsplits moved to it.",
+        "required": [
+          "category",
+          "splits_moved"
+        ],
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/CategoryView"
+          },
+          "splits_moved": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "CategoryPatch": {
         "type": "object",
         "properties": {
@@ -14353,6 +14426,32 @@
               },
               "to": {
                 "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "Data_CategoryMergeView": {
+        "type": "object",
+        "description": "A single result.",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "The outcome of a merge: the target as saved and how many transaction\nsplits moved to it.",
+            "required": [
+              "category",
+              "splits_moved"
+            ],
+            "properties": {
+              "category": {
+                "$ref": "#/components/schemas/CategoryView"
+              },
+              "splits_moved": {
+                "type": "integer",
+                "format": "int64"
               }
             }
           }
@@ -20708,6 +20807,27 @@
           },
           "user_id": {
             "type": "string"
+          }
+        }
+      },
+      "MergeCategoriesRequest": {
+        "type": "object",
+        "description": "Fold every category in `sources` into `into`.",
+        "required": [
+          "into",
+          "sources"
+        ],
+        "properties": {
+          "into": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
