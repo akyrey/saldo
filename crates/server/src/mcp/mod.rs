@@ -10,13 +10,15 @@
 //! array `json_decode($body, true)` gives in PHP, or Go's `map[string]any`.
 //! We look fields up by name and `match` on the method.
 //!
-//! Every tool is read-only. Only bearer tokens are accepted ([`BearerAuth`]):
+//! Most tools only read; [`writes`] holds the few that change categories,
+//! tags and transactions. Only bearer tokens are accepted ([`BearerAuth`]):
 //! personal access tokens, or OAuth tokens from a connected app ([`oauth`]).
 
 mod calls;
 pub mod oauth;
 mod tools;
 mod transactions;
+mod writes;
 
 use axum::Json;
 use axum::body::Bytes;
@@ -43,7 +45,9 @@ const INVALID_PARAMS: i64 = -32602;
 const INSTRUCTIONS: &str = "Saldo is a personal finance ledger. Amounts are decimal \
 strings in their currency, never converted between currencies. Income is deposits and \
 expenses are withdrawals; transfers between own accounts are neither. Call household_info \
-first to learn today's date and the primary currency, and the list_* tools to find IDs.";
+first to learn today's date and the primary currency, and the list_* tools to find IDs. \
+Tools that change data (create_*, update_*, delete_*, merge_*) act at once and cannot be \
+undone from here: confirm what will change with the owner before calling them.";
 
 /// `POST /api/v1/mcp`: one JSON-RPC message in, one out.
 pub async fn handle(

@@ -1,7 +1,8 @@
 #![allow(clippy::unwrap_used)] // helpers below are test code that clippy does not see as tests
 
 //! The MCP endpoint (Phase 14): JSON-RPC over `POST /api/v1/mcp`, bearer
-//! tokens only, read-only tools answering from the household's data.
+//! tokens only, tools answering from the household's data and a few that
+//! change categories, tags and transactions.
 
 mod common;
 
@@ -134,7 +135,16 @@ async fn initialize_ping_and_list_tools() {
         .map(|t| t["name"].as_str().unwrap().to_string())
         .collect();
     assert!(names.contains(&"search_transactions".to_string()));
-    assert_eq!(names.len(), 14);
+    assert_eq!(names.len(), 23);
+    let tools = list.body["result"]["tools"].as_array().unwrap();
+    let hints = |name: &str| {
+        let tool = tools.iter().find(|t| t["name"] == name).unwrap();
+        tool["annotations"].clone()
+    };
+    assert_eq!(hints("cash_flow")["readOnlyHint"], true);
+    assert_eq!(hints("create_tag")["readOnlyHint"], false);
+    assert_eq!(hints("create_tag")["destructiveHint"], false);
+    assert_eq!(hints("merge_categories")["destructiveHint"], true);
 }
 
 #[tokio::test]
@@ -273,6 +283,188 @@ async fn tool_failures_are_results_the_assistant_can_read() {
     assert_eq!(unknown_method.body["error"]["code"], -32601);
     let not_rpc = rpc(&server, &bearer, json!({ "hello": "world" })).await;
     assert_eq!(not_rpc.body["error"]["code"], -32600);
+}
+
+/// The error text of a tool call that failed as a result.
+async fn tool_error(server: &TestServer, auth: &Auth, name: &str, arguments: Value) -> String {
+    let body = json!({ "jsonrpc": "2.0", "id": 8, "method": "tools/call",
+        "params": { "name": name, "arguments": arguments } });
+    let response = rpc(server, auth, body).await;
+    assert_eq!(
+        response.body["result"]["isError"], true,
+        "{}",
+        response.body
+    );
+    response.body["result"]["content"][0]["text"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+fn category_named(categories: &Value, name: &str) -> Option<String> {
+    categories["categories"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"] == name)
+        .map(|c| c["id"].as_str().unwrap().to_string())
+}
+
+#[tokio::test]
+async fn categories_can_be_created_renamed_merged_and_deleted() {
+    let (server, bearer) = seeded().await;
+    let listed = tool(&server, &bearer, "list_categories", json!({})).await;
+    let eating_out = category_named(&listed, "Eating out").unwrap();
+
+    let created = tool(
+        &server,
+        &bearer,
+        "create_category",
+        json!({ "name": "Coffe", "color": "amber" }),
+    )
+    .await;
+    let coffee = created["id"].as_str().unwrap().to_string();
+    let renamed = tool(
+        &server,
+        &bearer,
+        "update_category",
+        json!({ "id": coffee, "name": "Coffee", "color": null, "notes": "bars" }),
+    )
+    .await;
+    assert_eq!(renamed["name"], "Coffee");
+    assert_eq!(renamed["color"], Value::Null);
+    assert_eq!(renamed["notes"], "bars");
+
+    let duplicate = tool_error(
+        &server,
+        &bearer,
+        "create_category",
+        json!({ "name": "Coffee" }),
+    )
+    .await;
+    assert!(duplicate.contains("exists"), "{duplicate}");
+    let bad_colour = tool_error(
+        &server,
+        &bearer,
+        "update_category",
+        json!({ "id": coffee, "color": "mauve" }),
+    )
+    .await;
+    assert!(bad_colour.contains("color"), "{bad_colour}");
+
+    let merged = tool(
+        &server,
+        &bearer,
+        "merge_categories",
+        json!({ "into": coffee, "sources": [eating_out] }),
+    )
+    .await;
+    assert_eq!(merged["category"]["name"], "Coffee");
+    assert_eq!(merged["splits_moved"], 1);
+    let found = tool(
+        &server,
+        &bearer,
+        "search_transactions",
+        json!({ "category_id": coffee }),
+    )
+    .await;
+    assert_eq!(found["total"], 1);
+
+    let deleted = tool(&server, &bearer, "delete_category", json!({ "id": coffee })).await;
+    assert_eq!(deleted["deleted"], coffee);
+    let listed = tool(&server, &bearer, "list_categories", json!({})).await;
+    assert_eq!(listed["categories"], json!([]));
+    let gone = tool_error(&server, &bearer, "delete_category", json!({ "id": coffee })).await;
+    assert_eq!(gone, "not found");
+}
+
+#[tokio::test]
+async fn tags_and_transactions_can_be_changed() {
+    let (server, bearer) = seeded().await;
+    let create_tag = |name: &'static str| {
+        let (server, bearer) = (&server, &bearer);
+        async move {
+            let created = tool(server, bearer, "create_tag", json!({ "name": name })).await;
+            created["id"].as_str().unwrap().to_string()
+        }
+    };
+    let (work, office) = (create_tag("work").await, create_tag("office").await);
+    let renamed = tool(
+        &server,
+        &bearer,
+        "update_tag",
+        json!({ "id": work, "name": "Work", "description": "paid back" }),
+    )
+    .await;
+    assert_eq!(renamed["name"], "Work");
+
+    let listed = tool(&server, &bearer, "list_categories", json!({})).await;
+    let eating_out = category_named(&listed, "Eating out").unwrap();
+    let uncategorised = tool(
+        &server,
+        &bearer,
+        "search_transactions",
+        json!({ "category_id": "none" }),
+    )
+    .await;
+    let group = uncategorised["splits"][0]["group_id"].clone();
+    let changed = tool(
+        &server,
+        &bearer,
+        "update_transactions",
+        json!({ "group_ids": [group], "category_id": eating_out, "add_tag_ids": [office] }),
+    )
+    .await;
+    assert_eq!(changed["updated"], 1);
+    assert_eq!(changed["unchanged"], 0);
+    assert_eq!(changed["updated_group_ids"], json!([group]));
+
+    let merged = tool(
+        &server,
+        &bearer,
+        "merge_tags",
+        json!({ "into": work, "sources": [office] }),
+    )
+    .await;
+    assert_eq!(merged["name"], "Work");
+    let tagged = tool(
+        &server,
+        &bearer,
+        "search_transactions",
+        json!({ "tag_id": work }),
+    )
+    .await;
+    assert_eq!(tagged["total"], 1);
+    assert_eq!(tagged["splits"][0]["category"]["name"], "Eating out");
+
+    let cleared = tool(
+        &server,
+        &bearer,
+        "update_transactions",
+        json!({ "group_ids": [group], "category_id": null, "remove_tag_ids": [work] }),
+    )
+    .await;
+    assert_eq!(cleared["updated"], 1);
+    tool(&server, &bearer, "delete_tag", json!({ "id": work })).await;
+    let tags = tool(&server, &bearer, "list_tags", json!({})).await;
+    assert_eq!(tags["tags"], json!([]));
+
+    let empty = tool_error(
+        &server,
+        &bearer,
+        "update_transactions",
+        json!({ "group_ids": [] }),
+    )
+    .await;
+    assert!(empty.contains("group_ids"), "{empty}");
+    let into_itself = tool_error(
+        &server,
+        &bearer,
+        "merge_categories",
+        json!({ "into": eating_out, "sources": [eating_out] }),
+    )
+    .await;
+    assert!(into_itself.contains("once"), "{into_itself}");
 }
 
 #[tokio::test]

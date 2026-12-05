@@ -1,10 +1,12 @@
 //! The tools the MCP server offers: name, description and JSON Schema of
-//! the arguments, as `tools/list` returns them. All of them only read.
+//! the arguments, as `tools/list` returns them. [`READ_NAMES`] only read;
+//! [`WRITE_NAMES`] change data and are described in [`describe_write`].
 
+use saldo_app::categories::CATEGORY_COLORS;
 use serde_json::{Value, json};
 
-/// Every tool name, in the order `tools/list` shows them.
-pub const NAMES: [&str; 14] = [
+/// The tools that only read, in the order `tools/list` shows them.
+pub const READ_NAMES: [&str; 14] = [
     "household_info",
     "needs_attention",
     "list_accounts",
@@ -21,23 +23,51 @@ pub const NAMES: [&str; 14] = [
     "safe_to_spend",
 ];
 
+/// The tools that change data, listed after the read-only ones.
+pub const WRITE_NAMES: [&str; 9] = [
+    "create_category",
+    "update_category",
+    "delete_category",
+    "merge_categories",
+    "create_tag",
+    "update_tag",
+    "delete_tag",
+    "merge_tags",
+    "update_transactions",
+];
+
 pub fn exists(name: &str) -> bool {
-    NAMES.contains(&name)
+    READ_NAMES.contains(&name) || WRITE_NAMES.contains(&name)
 }
 
 pub fn definitions() -> Vec<Value> {
-    NAMES
-        .iter()
-        .map(|name| {
-            let (description, schema) = describe(name);
-            json!({
-                "name": name,
-                "description": description,
-                "inputSchema": schema,
-                "annotations": { "readOnlyHint": true, "openWorldHint": false },
-            })
-        })
-        .collect()
+    let reads = READ_NAMES.iter().map(|name| {
+        let (description, schema) = describe(name);
+        let annotations = json!({ "readOnlyHint": true, "openWorldHint": false });
+        definition(name, description, schema, annotations)
+    });
+    let writes = WRITE_NAMES.iter().map(|name| {
+        let (description, schema) = describe_write(name);
+        // Deleting and merging remove something; the others only add or edit.
+        let destructive = name.starts_with("delete_") || name.starts_with("merge_");
+        let annotations = json!({
+            "readOnlyHint": false,
+            "destructiveHint": destructive,
+            "idempotentHint": false,
+            "openWorldHint": false,
+        });
+        definition(name, description, schema, annotations)
+    });
+    reads.chain(writes).collect()
+}
+
+fn definition(name: &str, description: &str, schema: Value, annotations: Value) -> Value {
+    json!({
+        "name": name,
+        "description": description,
+        "inputSchema": schema,
+        "annotations": annotations,
+    })
 }
 
 fn describe(name: &str) -> (&'static str, Value) {
@@ -143,6 +173,111 @@ fn describe(name: &str) -> (&'static str, Value) {
     }
 }
 
+fn describe_write(name: &str) -> (&'static str, Value) {
+    match name {
+        "create_category" => (
+            "Creates a category. Names are unique in the household.",
+            object(
+                json!({
+                    "name": { "type": "string" },
+                    "notes": { "type": "string" },
+                    "color": color(),
+                }),
+                &["name"],
+            ),
+        ),
+        "update_category" => (
+            "Renames a category or changes its notes or colour. A field left out is kept; \
+             `null` clears the notes or the colour.",
+            object(
+                json!({
+                    "id": id("The category."),
+                    "name": { "type": "string" },
+                    "notes": { "type": ["string", "null"] },
+                    "color": { "anyOf": [color(), { "type": "null" }] },
+                }),
+                &["id"],
+            ),
+        ),
+        "delete_category" => (
+            "Deletes a category; its transactions are left uncategorised. To keep them in \
+             another category, use merge_categories instead.",
+            object(json!({ "id": id("The category.") }), &["id"]),
+        ),
+        "merge_categories" => (
+            "Moves every transaction, recurrence, template, rule and saved view from the \
+             source categories to `into`, then deletes the sources. `into` keeps its name.",
+            merge_schema("category"),
+        ),
+        "create_tag" => (
+            "Creates a tag. Names are unique in the household, ignoring case.",
+            object(
+                json!({ "name": { "type": "string" }, "description": { "type": "string" } }),
+                &["name"],
+            ),
+        ),
+        "update_tag" => (
+            "Renames a tag or changes its description. A field left out is kept; `null` \
+             clears the description.",
+            object(
+                json!({
+                    "id": id("The tag."),
+                    "name": { "type": "string" },
+                    "description": { "type": ["string", "null"] },
+                }),
+                &["id"],
+            ),
+        ),
+        "delete_tag" => (
+            "Deletes a tag and removes it from every transaction. To keep it on them under \
+             another tag, use merge_tags instead.",
+            object(json!({ "id": id("The tag.") }), &["id"]),
+        ),
+        "merge_tags" => (
+            "Moves every use of the source tags to `into`, then deletes the sources. `into` \
+             keeps its name.",
+            merge_schema("tag"),
+        ),
+        "update_transactions" => (
+            "Sets the category or budget, or adds or removes tags, on every split of 1 to 200 \
+             transaction groups (`group_id` from search_transactions), all or nothing. A field \
+             left out is kept; `null` clears the category or budget. The budget is set only on \
+             withdrawals. Rules run on each changed group, as for an edit by hand.",
+            object(
+                json!({
+                    "group_ids": {
+                        "type": "array", "items": id("A transaction group."),
+                        "minItems": 1, "maxItems": 200, "uniqueItems": true,
+                    },
+                    "category_id": { "type": ["string", "null"], "format": "uuid" },
+                    "budget_id": { "type": ["string", "null"], "format": "uuid" },
+                    "add_tag_ids": { "type": "array", "items": id("A tag.") },
+                    "remove_tag_ids": { "type": "array", "items": id("A tag.") },
+                }),
+                &["group_ids"],
+            ),
+        ),
+        _ => ("", object(json!({}), &[])),
+    }
+}
+
+fn merge_schema(what: &str) -> Value {
+    object(
+        json!({
+            "into": id(&format!("The {what} to keep.")),
+            "sources": {
+                "type": "array", "items": id(&format!("A {what} to fold in and delete.")),
+                "minItems": 1, "uniqueItems": true,
+            },
+        }),
+        &["into", "sources"],
+    )
+}
+
+fn color() -> Value {
+    json!({ "type": "string", "enum": CATEGORY_COLORS })
+}
+
 fn report_schema() -> Value {
     object(
         json!({
@@ -192,7 +327,9 @@ mod tests {
             );
             assert_eq!(definition["inputSchema"]["type"], "object", "{name}");
         }
+        assert_eq!(definitions().len(), READ_NAMES.len() + WRITE_NAMES.len());
         assert!(exists("cash_flow"));
+        assert!(exists("merge_categories"));
         assert!(!exists("delete_everything"));
     }
 }

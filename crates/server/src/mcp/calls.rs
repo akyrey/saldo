@@ -85,7 +85,10 @@ pub async fn run(state: &AppState, ctx: &HouseholdCtx, name: &str, args: Value) 
             let view = state.app.safe_to_spend.current(ctx, Scope::Household).await;
             to_json(view.map_err(app_error)?)
         }
-        other => Err(format!("unknown tool {other:?}")),
+        other => match super::writes::run(state, ctx, other, args).await {
+            Some(result) => result,
+            None => Err(format!("unknown tool {other:?}")),
+        },
     }
 }
 

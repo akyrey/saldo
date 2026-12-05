@@ -8,7 +8,13 @@ Saldo has a built-in [Model Context Protocol](https://modelcontextprotocol.io) s
 - "How much can I still spend this month?"
 - "Is anything waiting for my attention?"
 
-The assistant answers by calling Saldo's tools. **Every tool only reads**: it cannot create, change or delete anything.
+The assistant answers by calling Saldo's tools. Most of them only read. A few change data, so you can also ask it to tidy up:
+
+- "Merge the categories Supermarket and Groceries into Groceries."
+- "Rename the tag `vacanze` to Holidays."
+- "Put every Esselunga transaction from this year in Groceries and tag it `food`."
+
+These act at once, as you, and appear in the event log like an edit in the web app. Saldo tells the assistant to confirm with you before calling them, and clients such as claude.ai ask for your approval on each one by default; keep that setting on.
 
 There are two ways to let an assistant in:
 
@@ -81,6 +87,20 @@ Claude Code can also use OAuth instead of a token: add the server without `--hea
 | `budget_vs_actual` | Budgeted and spent per budget |
 | `year_over_year` | Monthly totals of several years side by side |
 | `safe_to_spend` | What is left to spend this month, with the breakdown |
+
+Tools that change data:
+
+| Tool | Does |
+|---|---|
+| `create_category`, `update_category` | Creates, renames or recolours a category, or changes its notes |
+| `delete_category` | Deletes a category; its transactions become uncategorised |
+| `merge_categories` | Moves every transaction, recurrence, template, rule and saved view from the source categories to the one kept, then deletes the sources |
+| `create_tag`, `update_tag` | Creates or renames a tag, or changes its description |
+| `delete_tag` | Deletes a tag and removes it from every transaction |
+| `merge_tags` | Moves every use of the source tags to the one kept, then deletes the sources |
+| `update_transactions` | Sets the category or budget, or adds or removes tags, on 1 to 200 transactions at once (the transaction list's bulk edit); rules run as for an edit by hand |
+
+Nothing else can be changed: transactions cannot be created or deleted, and accounts, budgets, bills and rules are read-only.
 
 Account numbers (IBAN, BIC) are never returned. Everything else the tools return (descriptions, notes, amounts) is sent to the assistant's provider as part of the conversation, like anything you paste into a chat.
 
