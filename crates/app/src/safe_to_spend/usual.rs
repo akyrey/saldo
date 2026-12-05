@@ -16,8 +16,8 @@ use crate::db::json_list;
 use crate::error::AppError;
 use crate::scope::Scope;
 
-/// How many complete months before this one the long average covers.
-pub const HISTORY_MONTHS: u32 = 12;
+/// How many complete months before this one the long median covers.
+pub const HISTORY_MONTHS: u32 = 6;
 /// The title of the uncategorised bucket.
 const UNCATEGORISED: &str = "Uncategorised";
 

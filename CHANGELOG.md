@@ -4,6 +4,10 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Changed
+
+- "Usual spending still to come" now uses what a typical month costs: the higher of the median of the last 6 months and the median of the last 3, instead of 12- and 3-month averages. A single big payment in a category you rarely use (a vet bill, a dentist) no longer counts as usual spending every month.
+
 ## [0.20.0] - 2026-12-05
 
 ### Added

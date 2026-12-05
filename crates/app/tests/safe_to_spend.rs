@@ -378,7 +378,10 @@ async fn usual_spending_per_category_is_still_to_come() {
     )
     .await
     .unwrap();
-    // Uncategorised: 60 once in October.
+    // Uncategorised: 20 in September, a one-off 60 in October.
+    book(&misc, day(2026, 9, 10), "20", None, None)
+        .await
+        .unwrap();
     book(&misc, day(2026, 10, 10), "60", None, None)
         .await
         .unwrap();
@@ -412,9 +415,10 @@ async fn usual_spending_per_category_is_still_to_come() {
         .await
         .unwrap();
 
-    // Groceries: usual 400 (the last three months), 100 spent, 18 of 30
-    // days left: 300 by amount beats 240 by pace. Uncategorised: usual 20
-    // (60 over three months), 20 by amount beats 12 by pace.
+    // Groceries: usual 400 (the median of the last three months), 100
+    // spent, 18 of 30 days left: 300 by amount beats 240 by pace.
+    // Uncategorised: usual 20 (the median of 0, 20 and 60: the one-off 60
+    // does not lift it), 20 by amount beats 12 by pace.
     let usual: Vec<_> = view
         .items
         .iter()

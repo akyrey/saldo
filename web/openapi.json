@@ -22510,7 +22510,7 @@
           },
           "usual": {
             "type": "string",
-            "description": "Per category (and uncategorised): what it usually costs per month,\nthe larger of the average over the last 12 complete months and over\nthe last 3, minus what was spent this month, but at least the usual\ndaily pace for the days left. Only withdrawals in the primary\ncurrency count, leaving out those linked to a bill, created by a\nrecurrence, paid to a repeating payee (`likely`) or under a budget\nwith a limit this month (`budgets`)."
+            "description": "Per category (and uncategorised): what it usually costs per month,\nthe larger of the median over the last 6 complete months and over\nthe last 3 (a month without spending counts as zero), minus what was spent this month, but at least the usual\ndaily pace for the days left. Only withdrawals in the primary\ncurrency count, leaving out those linked to a bill, created by a\nrecurrence, paid to a repeating payee (`likely`) or under a budget\nwith a limit this month (`budgets`)."
           }
         }
       },

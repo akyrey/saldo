@@ -47,16 +47,17 @@ pub fn per_day(amount: i64, days_left: i64) -> i64 {
     amount.div_euclid(days_left.max(1))
 }
 
-/// How many of the latest complete months the short average looks at.
+/// How many of the latest complete months the short median looks at.
 pub const RECENT_MONTHS: usize = 3;
 
 /// What a category usually costs per month, leaning high: the larger of the
-/// average over all `months` (complete months, oldest first, zero when
-/// nothing was spent) and the average over the last [`RECENT_MONTHS`], each
-/// rounded up.
+/// median over all `months` (complete months, oldest first, zero when
+/// nothing was spent) and the median over the last [`RECENT_MONTHS`]. A
+/// median is what a typical month costs, so one big payment in a rarely used
+/// category does not count as usual, while a recent rise still shows.
 pub fn usual_monthly(months: &[i64]) -> i64 {
     let recent = &months[months.len().saturating_sub(RECENT_MONTHS)..];
-    ceil_average(months).max(ceil_average(recent))
+    median(months).max(median(recent))
 }
 
 /// What is still to come of a `usual` month with `spent` already spent and
@@ -72,13 +73,22 @@ pub fn still_to_come(usual: i64, spent: i64, days_left: i64, days_in_month: i64)
     by_amount.max(by_pace).max(0)
 }
 
-fn ceil_average(values: &[i64]) -> i64 {
-    let sum: i128 = values.iter().map(|&v| i128::from(v)).sum();
-    let count = i128::try_from(values.len()).unwrap_or(i128::MAX);
-    if count == 0 {
-        return 0;
+/// The middle value; with an even count the mean of the middle two, rounded
+/// up. Zero when there are no values.
+fn median(values: &[i64]) -> i64 {
+    // `to_vec` copies the slice, like `$sorted = $values; sort($sorted);` in
+    // PHP: the caller's months stay in date order.
+    let mut sorted = values.to_vec();
+    sorted.sort_unstable();
+    let middle = sorted.len() / 2;
+    match sorted.len() {
+        0 => 0,
+        n if n % 2 == 1 => sorted[middle],
+        _ => ceil_div(
+            i128::from(sorted[middle - 1]) + i128::from(sorted[middle]),
+            2,
+        ),
     }
-    ceil_div(sum, count)
 }
 
 /// `n / d` rounded towards plus infinity, for `d > 0`; saturates at i64.
@@ -185,19 +195,24 @@ mod tests {
     }
 
     #[test]
-    fn usual_spending_takes_the_higher_average() {
-        // Twelve months of 380, the last three of 420: 420 is usual.
-        let mut months = [38_000; 12];
-        months[9..].fill(42_000);
+    fn usual_spending_takes_the_higher_median() {
+        // Six months of 380, the last three of 420: 420 is usual.
+        let mut months = [38_000; 6];
+        months[3..].fill(42_000);
         assert_eq!(usual_monthly(&months), 42_000);
-        // A steady year with a quiet last quarter: the year wins.
-        let mut quiet = [40_000; 12];
-        quiet[9..].fill(10_000);
-        assert_eq!(usual_monthly(&quiet), 32_500);
-        // Rounded up; empty and all-zero histories are zero.
-        assert_eq!(usual_monthly(&[1, 0, 0]), 1);
+        // A steady half year with a quiet last quarter: the half year wins.
+        assert_eq!(usual_monthly(&[400, 400, 400, 100, 100, 100]), 250);
+        // One big payment in an otherwise empty half year is not usual.
+        assert_eq!(usual_monthly(&[112_300, 0, 0, 0, 3_340, 0]), 0);
+        // One spike among regular months does not lift the month.
+        assert_eq!(
+            usual_monthly(&[9_000, 30_445, 12_000, 4_300, 2_000, 74_999]),
+            10_500
+        );
+        // Even counts take the mean of the middle two, rounded up.
+        assert_eq!(usual_monthly(&[1, 2]), 2);
         assert_eq!(usual_monthly(&[]), 0);
-        assert_eq!(usual_monthly(&[0; 12]), 0);
+        assert_eq!(usual_monthly(&[0; 6]), 0);
         assert_eq!(usual_monthly(&[-3, 0]), -1, "rounded towards plus infinity");
     }
 

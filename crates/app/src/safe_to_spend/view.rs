@@ -51,8 +51,8 @@ pub struct SafeToSpendParts {
     /// dated later this month already covers are left out.
     pub likely: String,
     /// Per category (and uncategorised): what it usually costs per month,
-    /// the larger of the average over the last 12 complete months and over
-    /// the last 3, minus what was spent this month, but at least the usual
+    /// the larger of the median over the last 6 complete months and over
+    /// the last 3 (a month without spending counts as zero), minus what was spent this month, but at least the usual
     /// daily pace for the days left. Only withdrawals in the primary
     /// currency count, leaving out those linked to a bill, created by a
     /// recurrence, paid to a repeating payee (`likely`) or under a budget
