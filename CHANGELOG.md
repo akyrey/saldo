@@ -4,6 +4,17 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-05
+
+### Added
+
+- Safe to spend this month has a "Likely payments (from past months)" row: payments that repeated in past months (the same ones subscription suggestions find) and are due again before the month ends, at their highest amount. Payments already covered by a bill, a recurring transaction or a transaction dated later this month are not counted twice.
+- Needs attention lists the bills still due this month (from today to the month end), with a link to each. They do not count in the header badge, since they need no decision yet.
+
+### Fixed
+
+- "Create today's transaction" on a recurring transaction now stands in for the next scheduled one, which is no longer created as well; the page says which date it replaces. Creating it on a scheduled date, or twice on the same day, still creates only one.
+
 ## [0.16.2] - 2026-12-04
 
 ### Security
