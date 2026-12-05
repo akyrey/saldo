@@ -145,6 +145,23 @@ fn fits(
     })
 }
 
+/// The dates a candidate is expected to be paid from `next_due` up to
+/// `until`, one period apart. Only a weekly payment lands more than once in
+/// a month.
+pub fn due_dates_until(
+    frequency: BillFrequency,
+    next_due: NaiveDate,
+    until: NaiveDate,
+) -> Vec<NaiveDate> {
+    let mut dates = Vec::new();
+    let mut date = Some(next_due);
+    while let Some(due) = date.filter(|d| *d <= until) {
+        dates.push(due);
+        date = next_after(frequency, due);
+    }
+    dates
+}
+
 /// The date one period after `date`; a month-end is clamped (31 Jan → 28 Feb).
 fn next_after(frequency: BillFrequency, date: NaiveDate) -> Option<NaiveDate> {
     let months = match frequency {
@@ -326,5 +343,29 @@ mod tests {
         payments[4].date = d(2026, 10, 27); // only the last gap misses
         let found = detect_subscriptions(&payments, today());
         assert_eq!(found[0].confidence, 75);
+    }
+
+    #[test]
+    fn due_dates_run_from_the_next_due_date_to_the_end() {
+        let end = d(2026, 12, 31);
+        assert_eq!(
+            due_dates_until(BillFrequency::Weekly, d(2026, 12, 10), end),
+            vec![
+                d(2026, 12, 10),
+                d(2026, 12, 17),
+                d(2026, 12, 24),
+                d(2026, 12, 31)
+            ]
+        );
+        assert_eq!(
+            due_dates_until(BillFrequency::Monthly, d(2026, 12, 3), end),
+            vec![d(2026, 12, 3)]
+        );
+        // A late payment's due date before the month still counts once.
+        assert_eq!(
+            due_dates_until(BillFrequency::Yearly, d(2026, 11, 28), end),
+            vec![d(2026, 11, 28)]
+        );
+        assert!(due_dates_until(BillFrequency::Quarterly, d(2027, 1, 2), end).is_empty());
     }
 }

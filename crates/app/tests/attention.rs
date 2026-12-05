@@ -85,6 +85,7 @@ async fn an_empty_household_needs_nothing() {
     assert_eq!(view.uncategorised.from, "2026-08-15");
     assert_eq!(view.uncategorised.to, "2026-11-13");
     assert!(view.overdue_bills.is_empty());
+    assert!(view.bills_due_this_month.is_empty());
     assert!(view.statement_drafts.is_empty());
     assert!(view.stale_reconciliations.is_empty());
 }
@@ -179,6 +180,58 @@ async fn lists_overdue_bill_periods_oldest_first() {
         ("800.00", "850.50", "EUR")
     );
     assert_eq!(view.total, 2);
+}
+
+#[tokio::test]
+async fn lists_bills_due_later_this_month_without_counting_them() {
+    let (test, setup) = with_household().await;
+    let ctx = setup.ctx;
+    for (name, first) in [
+        ("Internet", "2026-11-13"),
+        ("Phone", "2026-11-28"),
+        ("Gas", "2026-11-05"),
+    ] {
+        let bill = NewBill {
+            name: name.into(),
+            amount_min: "30".into(),
+            amount_max: "30".into(),
+            currency: None,
+            first_due_date: day(first),
+            end_date: None,
+            repeat_freq: "monthly".into(),
+            skip: None,
+            remind_days_before: None,
+            remind_every_days: None,
+            active: None,
+            sort_order: None,
+            notes: None,
+        };
+        test.app
+            .bills
+            .create(&ctx, Origin::Api, bill)
+            .await
+            .unwrap();
+    }
+
+    let view = test
+        .app
+        .attention
+        .summary(&ctx, Scope::Household)
+        .await
+        .unwrap();
+
+    let due: Vec<_> = view
+        .bills_due_this_month
+        .iter()
+        .map(|b| (&*b.name, &*b.due_date))
+        .collect();
+    assert_eq!(
+        due,
+        [("Internet", "2026-11-13"), ("Phone", "2026-11-28")],
+        "today included, overdue and December left out"
+    );
+    assert_eq!(view.overdue_bills.len(), 1);
+    assert_eq!(view.total, 1, "bills not due yet need no decision");
 }
 
 #[tokio::test]

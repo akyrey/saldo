@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT p.id AS period_id, b.id AS bill_id, b.name, p.due_date,\n                b.amount_min_minor, b.amount_max_minor, b.currency_code\n         FROM bill_periods p JOIN bills b ON b.id = p.bill_id AND b.household_id = p.household_id\n         WHERE p.household_id = ? AND p.status = 'open' AND p.due_date < ? AND b.active = 1\n         ORDER BY p.due_date, b.name LIMIT ?",
+  "query": "SELECT p.id AS period_id, b.id AS bill_id, b.name, p.due_date,\n                b.amount_min_minor, b.amount_max_minor, b.currency_code\n         FROM bill_periods p JOIN bills b ON b.id = p.bill_id AND b.household_id = p.household_id\n         WHERE p.household_id = ? AND p.status = 'open' AND p.due_date >= ? AND p.due_date <= ?\n           AND b.active = 1\n         ORDER BY p.due_date, b.name LIMIT ?",
   "describe": {
     "columns": [
       {
@@ -82,7 +82,7 @@
       }
     ],
     "parameters": {
-      "Right": 3
+      "Right": 4
     },
     "nullable": [
       false,
@@ -94,5 +94,5 @@
       false
     ]
   },
-  "hash": "3c07843618eecd05415e8e1d5fe5726a6a388af8c5e82a2a248cbd10dfe10bcd"
+  "hash": "b92133f869bdbb7dc4f46bbc214249be5f24b19750667dd5a44aa72c44fa11bd"
 }

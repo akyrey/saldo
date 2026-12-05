@@ -165,3 +165,128 @@ async fn an_empty_household_has_nothing_to_spend() {
     assert_eq!(view.currency, "EUR");
     assert!(view.items.is_empty());
 }
+
+/// A withdrawal of `amount` from `from` to `to` on `on`.
+async fn pay(
+    test: &common::TestApp,
+    ctx: &saldo_app::ctx::HouseholdCtx,
+    from: &saldo_app::accounts::AccountView,
+    to: &saldo_app::accounts::AccountView,
+    on: NaiveDate,
+    amount: &str,
+) {
+    let mut input = split(1, from, to, amount);
+    input.date = on;
+    test.app
+        .transactions
+        .create(ctx, Origin::Api, group(vec![input]))
+        .await
+        .unwrap();
+}
+
+fn day(y: i32, m: u32, d: u32) -> NaiveDate {
+    NaiveDate::from_ymd_opt(y, m, d).unwrap()
+}
+
+#[tokio::test]
+async fn repeating_payments_still_to_come_are_likely() {
+    let (test, setup) = with_household().await;
+    let ctx = setup.ctx;
+    let app = &test.app;
+    let checking = account(&test, &ctx, "Checking", "asset", None).await;
+    let streaming = account(&test, &ctx, "Streaming", "expense", None).await;
+    let bakery = account(&test, &ctx, "Bakery", "expense", None).await;
+    let gym = account(&test, &ctx, "Gym", "expense", None).await;
+    let landlord = account(&test, &ctx, "Landlord", "expense", None).await;
+    for m in [8, 9, 10] {
+        // Monthly on the 20th: due again on 20 November.
+        pay(
+            &test,
+            &ctx,
+            &checking,
+            &streaming,
+            day(2026, m, 20),
+            "12.99",
+        )
+        .await;
+        // The gym is already entered for 25 November: planned, not likely.
+        pay(&test, &ctx, &checking, &gym, day(2026, m, 25), "30").await;
+        // Rent has a recurrence: planned, not likely.
+        pay(&test, &ctx, &checking, &landlord, day(2026, m, 10), "800").await;
+    }
+    pay(&test, &ctx, &checking, &gym, day(2026, 11, 25), "30").await;
+    // Weekly on Fridays: today (the 13th), the 20th and the 27th.
+    for d in [16, 23, 30] {
+        pay(&test, &ctx, &checking, &bakery, day(2026, 10, d), "5").await;
+    }
+    pay(&test, &ctx, &checking, &bakery, day(2026, 11, 6), "5").await;
+    app.recurrences
+        .create(&ctx, Origin::Api, rent_recurrence(&checking, &landlord))
+        .await
+        .unwrap();
+
+    let view = app
+        .safe_to_spend
+        .current(&ctx, Scope::Household)
+        .await
+        .unwrap();
+
+    assert_eq!(view.parts.likely, "27.99");
+    let likely: Vec<_> = view
+        .items
+        .iter()
+        .filter(|i| i.part == "likely")
+        .map(|i| (i.title.as_str(), i.date.as_deref(), i.amount.as_str()))
+        .collect();
+    assert_eq!(
+        likely,
+        vec![
+            ("Bakery", Some("2026-11-13"), "5.00"),
+            ("Bakery", Some("2026-11-20"), "5.00"),
+            ("Streaming", Some("2026-11-20"), "12.99"),
+            ("Bakery", Some("2026-11-27"), "5.00"),
+        ]
+    );
+    assert!(
+        view.items
+            .iter()
+            .all(|i| i.part != "likely" || i.source == "subscription")
+    );
+}
+
+fn rent_recurrence(
+    from: &saldo_app::accounts::AccountView,
+    to: &saldo_app::accounts::AccountView,
+) -> saldo_app::recurrences::RecurrenceInput {
+    use saldo_app::recurrences::{RecurrenceInput, RepetitionInput, TemplateSplitInput};
+    RecurrenceInput {
+        title: "Rent".to_string(),
+        description: None,
+        first_date: day(2026, 12, 10),
+        repeat_until: None,
+        max_occurrences: None,
+        apply_rules: None,
+        active: None,
+        notes: None,
+        repetitions: vec![RepetitionInput {
+            kind: "monthly".to_string(),
+            moment: "10".to_string(),
+            skip: 0,
+            weekend_policy: None,
+        }],
+        splits: vec![TemplateSplitInput {
+            description: "Rent".to_string(),
+            source_id: account_id(from),
+            destination_id: account_id(to),
+            amount: "800".to_string(),
+            currency: None,
+            foreign_amount: None,
+            foreign_currency: None,
+            category_id: None,
+            budget_id: None,
+            bill_id: None,
+            piggy_bank_id: None,
+            tag_ids: Vec::new(),
+        }],
+    }
+}

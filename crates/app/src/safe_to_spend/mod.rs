@@ -1,9 +1,10 @@
 //! "Safe to spend this month" (Phase 10): this month's income, received and
 //! planned, minus what was spent and what is committed: bills, planned
-//! withdrawals, what budgets have left, piggy bank targets and transfers
-//! into savings. The sum is `saldo_core::safe_to_spend`; this module
+//! withdrawals, what budgets have left, piggy bank targets, transfers into
+//! savings and payments past months suggest are still to come. The sum is `saldo_core::safe_to_spend`; this module
 //! gathers the parts, in the primary currency only.
 
+mod likely;
 mod parts;
 mod view;
 
@@ -20,6 +21,7 @@ use crate::error::AppError;
 use crate::identity::{self, today_in};
 use crate::reports::ReportService;
 use crate::scope::Scope;
+use crate::subscriptions::SubscriptionService;
 
 pub use view::{SafeToSpendItem, SafeToSpendParts, SafeToSpendView};
 
@@ -40,6 +42,7 @@ pub struct SafeToSpendService {
     clock: SharedClock,
     budgets: BudgetService,
     reports: ReportService,
+    subscriptions: SubscriptionService,
 }
 
 /// The current month around `today`.
@@ -56,12 +59,14 @@ impl SafeToSpendService {
         clock: SharedClock,
         budgets: BudgetService,
         reports: ReportService,
+        subscriptions: SubscriptionService,
     ) -> Self {
         Self {
             pool,
             clock,
             budgets,
             reports,
+            subscriptions,
         }
     }
 
@@ -84,6 +89,17 @@ impl SafeToSpendService {
             parts::planned(&self.pool, &self.reports, ctx, scope, month, &currency).await?;
         items.extend(parts::budgets(&self.budgets, ctx, month, &currency).await?);
         items.extend(parts::piggy_banks(&self.pool, ctx, month, &code).await?);
+        items.extend(
+            likely::payments(
+                &self.pool,
+                &self.subscriptions,
+                ctx,
+                scope,
+                month,
+                &currency,
+            )
+            .await?,
+        );
         let total = |part: &str| {
             items
                 .iter()
@@ -100,6 +116,7 @@ impl SafeToSpendService {
             budgets: total("budgets"),
             piggy_banks: total("piggy_banks"),
             savings_transfers: total("savings_transfers"),
+            likely: total("likely"),
         };
         let result = safe_to_spend(&sums)
             .ok_or_else(|| AppError::Internal("safe to spend too large".to_string()))?;
@@ -150,5 +167,6 @@ fn parts_view(p: &Parts, currency: &Currency) -> SafeToSpendParts {
         budgets: money(p.budgets),
         piggy_banks: money(p.piggy_banks),
         savings_transfers: money(p.savings_transfers),
+        likely: money(p.likely),
     }
 }

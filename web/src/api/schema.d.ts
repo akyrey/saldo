@@ -340,7 +340,8 @@ export interface paths {
     };
     /**
      * Uncategorised transactions of the last 90 days, overdue bills, statement
-     *     imports left in draft and accounts not reconciled for 45 days.
+     *     imports left in draft and accounts not reconciled for 45 days, plus the
+     *     bills still due this month (not counted in `total`).
      */
     get: operations["get_attention"];
     put?: never;
@@ -2444,12 +2445,18 @@ export interface components {
       title?: string | null;
     };
     AttentionView: {
+      /**
+       * @description Open periods due from today to the month end (household time),
+       *     soonest first; the same shape as an overdue bill.
+       */
+      bills_due_this_month: components["schemas"]["OverdueBillView"][];
       overdue_bills: components["schemas"]["OverdueBillView"][];
       stale_reconciliations: components["schemas"]["StaleReconciliationView"][];
       statement_drafts: components["schemas"]["StatementDraftView"][];
       /**
        * Format: int64
        * @description The uncategorised count plus the length of each list, for a badge.
+       *     `bills_due_this_month` is not counted: those need no decision yet.
        */
       total: number;
       uncategorised: components["schemas"]["UncategorisedView"];
@@ -3258,12 +3265,18 @@ export interface components {
     /** @description A single result. */
     Data_AttentionView: {
       data: {
+        /**
+         * @description Open periods due from today to the month end (household time),
+         *     soonest first; the same shape as an overdue bill.
+         */
+        bills_due_this_month: components["schemas"]["OverdueBillView"][];
         overdue_bills: components["schemas"]["OverdueBillView"][];
         stale_reconciliations: components["schemas"]["StaleReconciliationView"][];
         statement_drafts: components["schemas"]["StatementDraftView"][];
         /**
          * Format: int64
          * @description The uncategorised count plus the length of each list, for a badge.
+         *     `bills_due_this_month` is not counted: those need no decision yet.
          */
         total: number;
         uncategorised: components["schemas"]["UncategorisedView"];
@@ -5888,7 +5901,10 @@ export interface components {
       date?: string | null;
       /** @description The part it belongs to, as named in `parts`. */
       part: string;
-      /** @description `transaction`, `recurrence`, `bill`, `budget` or `piggy_bank`. */
+      /**
+       * @description `transaction`, `recurrence`, `bill`, `budget`, `piggy_bank` or
+       *     `subscription` (`source_id` is then the expense account paid).
+       */
       source: string;
       source_id: string;
       title: string;
@@ -5912,6 +5928,13 @@ export interface components {
       income_planned: string;
       /** @description Deposits from the 1st of the month to today. */
       income_received: string;
+      /**
+       * @description Payments that repeated in past months (as found by subscription
+       *     suggestions) and are due again by the month end, at their highest
+       *     amount. Counterparties a bill, an active recurrence or a transaction
+       *     dated later this month already covers are left out.
+       */
+      likely: string;
       /** @description What piggy banks with a target date need this month. */
       piggy_banks: string;
       /** @description Other withdrawals planned for the rest of the month. */

@@ -16,7 +16,7 @@ use crate::page::PageRequest;
 use crate::reports::{ForecastQuery, Interval, ReportQuery, ReportService};
 use crate::scope::Scope;
 
-fn minor(text: &str, currency: &Currency) -> Result<i64, AppError> {
+pub(super) fn minor(text: &str, currency: &Currency) -> Result<i64, AppError> {
     Money::parse_decimal(text, currency)
         .map(|m| m.minor())
         .map_err(|e| AppError::Internal(format!("bad amount {text:?}: {e}")))

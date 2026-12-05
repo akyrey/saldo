@@ -1,7 +1,8 @@
 //! "Needs attention" (Phase 14): what wants a decision, in one read-only
-//! summary computed per request. Nothing is stored and no event appended.
+//! summary computed per request, plus the bills still due this month for
+//! planning. Nothing is stored and no event appended.
 
-use chrono::{Days, NaiveDate};
+use chrono::{Datelike, Days, Months, NaiveDate};
 use saldo_core::Money;
 use serde::Serialize;
 use sqlx::{SqliteConnection, SqlitePool};
@@ -26,9 +27,13 @@ const MAX_ROWS: i64 = 100;
 #[derive(Debug, Clone, PartialEq, Serialize, utoipa::ToSchema)]
 pub struct AttentionView {
     /// The uncategorised count plus the length of each list, for a badge.
+    /// `bills_due_this_month` is not counted: those need no decision yet.
     pub total: i64,
     pub uncategorised: UncategorisedView,
     pub overdue_bills: Vec<OverdueBillView>,
+    /// Open periods due from today to the month end (household time),
+    /// soonest first; the same shape as an overdue bill.
+    pub bills_due_this_month: Vec<OverdueBillView>,
     pub statement_drafts: Vec<StatementDraftView>,
     pub stale_reconciliations: Vec<StaleReconciliationView>,
 }
@@ -102,7 +107,9 @@ impl AttentionService {
         let uncategorised = self.uncategorised(ctx, scope, today).await?;
         let owner = scope.owner(ctx);
         let mut conn = self.pool.acquire().await?;
-        let overdue_bills = overdue_bills(&mut conn, ctx, today).await?;
+        // `MIN` prints as "-262143-01-01", which sorts before any stored date.
+        let overdue_bills = open_bills(&mut conn, ctx, NaiveDate::MIN, yesterday(today)?).await?;
+        let bills_due_this_month = open_bills(&mut conn, ctx, today, month_end(today)?).await?;
         let statement_drafts = statement_drafts(&mut conn, ctx, owner.as_deref()).await?;
         let stale_reconciliations =
             stale_reconciliations(&mut conn, ctx, owner.as_deref(), today).await?;
@@ -114,6 +121,7 @@ impl AttentionService {
             total,
             uncategorised,
             overdue_bills,
+            bills_due_this_month,
             statement_drafts,
             stale_reconciliations,
         })
@@ -155,22 +163,38 @@ fn days_before(today: NaiveDate, days: u64) -> Result<NaiveDate, AppError> {
         .ok_or_else(|| AppError::Internal("date out of range".to_string()))
 }
 
-/// Open periods of active bills due before today, oldest first.
-async fn overdue_bills(
+fn yesterday(today: NaiveDate) -> Result<NaiveDate, AppError> {
+    days_before(today, 1)
+}
+
+/// The last day of `today`'s month.
+fn month_end(today: NaiveDate) -> Result<NaiveDate, AppError> {
+    today
+        .with_day(1)
+        .and_then(|first| first.checked_add_months(Months::new(1)))
+        .and_then(|next| next.checked_sub_days(Days::new(1)))
+        .ok_or_else(|| AppError::Internal("date out of range".to_string()))
+}
+
+/// Open periods of active bills due `from..=to`, oldest first.
+async fn open_bills(
     conn: &mut SqliteConnection,
     ctx: &HouseholdCtx,
-    today: NaiveDate,
+    from: NaiveDate,
+    to: NaiveDate,
 ) -> Result<Vec<OverdueBillView>, AppError> {
     let household_id = ctx.household_id.to_string();
-    let today = today.to_string();
+    let (from, to) = (from.to_string(), to.to_string());
     let rows = sqlx::query!(
         "SELECT p.id AS period_id, b.id AS bill_id, b.name, p.due_date,
                 b.amount_min_minor, b.amount_max_minor, b.currency_code
          FROM bill_periods p JOIN bills b ON b.id = p.bill_id AND b.household_id = p.household_id
-         WHERE p.household_id = ? AND p.status = 'open' AND p.due_date < ? AND b.active = 1
+         WHERE p.household_id = ? AND p.status = 'open' AND p.due_date >= ? AND p.due_date <= ?
+           AND b.active = 1
          ORDER BY p.due_date, b.name LIMIT ?",
         household_id,
-        today,
+        from,
+        to,
         MAX_ROWS,
     )
     .fetch_all(&mut *conn)

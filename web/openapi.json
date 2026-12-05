@@ -1744,7 +1744,7 @@
         "tags": [
           "attention"
         ],
-        "summary": "Uncategorised transactions of the last 90 days, overdue bills, statement\nimports left in draft and accounts not reconciled for 45 days.",
+        "summary": "Uncategorised transactions of the last 90 days, overdue bills, statement\nimports left in draft and accounts not reconciled for 45 days, plus the\nbills still due this month (not counted in `total`).",
         "operationId": "get_attention",
         "parameters": [
           {
@@ -10922,10 +10922,18 @@
           "total",
           "uncategorised",
           "overdue_bills",
+          "bills_due_this_month",
           "statement_drafts",
           "stale_reconciliations"
         ],
         "properties": {
+          "bills_due_this_month": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverdueBillView"
+            },
+            "description": "Open periods due from today to the month end (household time),\nsoonest first; the same shape as an overdue bill."
+          },
           "overdue_bills": {
             "type": "array",
             "items": {
@@ -10947,7 +10955,7 @@
           "total": {
             "type": "integer",
             "format": "int64",
-            "description": "The uncategorised count plus the length of each list, for a badge."
+            "description": "The uncategorised count plus the length of each list, for a badge.\n`bills_due_this_month` is not counted: those need no decision yet."
           },
           "uncategorised": {
             "$ref": "#/components/schemas/UncategorisedView"
@@ -13541,10 +13549,18 @@
               "total",
               "uncategorised",
               "overdue_bills",
+              "bills_due_this_month",
               "statement_drafts",
               "stale_reconciliations"
             ],
             "properties": {
+              "bills_due_this_month": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/OverdueBillView"
+                },
+                "description": "Open periods due from today to the month end (household time),\nsoonest first; the same shape as an overdue bill."
+              },
               "overdue_bills": {
                 "type": "array",
                 "items": {
@@ -13566,7 +13582,7 @@
               "total": {
                 "type": "integer",
                 "format": "int64",
-                "description": "The uncategorised count plus the length of each list, for a badge."
+                "description": "The uncategorised count plus the length of each list, for a badge.\n`bills_due_this_month` is not counted: those need no decision yet."
               },
               "uncategorised": {
                 "$ref": "#/components/schemas/UncategorisedView"
@@ -22282,7 +22298,7 @@
           },
           "source": {
             "type": "string",
-            "description": "`transaction`, `recurrence`, `bill`, `budget` or `piggy_bank`."
+            "description": "`transaction`, `recurrence`, `bill`, `budget`, `piggy_bank` or\n`subscription` (`source_id` is then the expense account paid)."
           },
           "source_id": {
             "type": "string"
@@ -22303,7 +22319,8 @@
           "planned",
           "budgets",
           "piggy_banks",
-          "savings_transfers"
+          "savings_transfers",
+          "likely"
         ],
         "properties": {
           "bills": {
@@ -22321,6 +22338,10 @@
           "income_received": {
             "type": "string",
             "description": "Deposits from the 1st of the month to today."
+          },
+          "likely": {
+            "type": "string",
+            "description": "Payments that repeated in past months (as found by subscription\nsuggestions) and are due again by the month end, at their highest\namount. Counterparties a bill, an active recurrence or a transaction\ndated later this month already covers are left out."
           },
           "piggy_banks": {
             "type": "string",

@@ -130,7 +130,7 @@ pub use reconcile::reconcile;
 pub use rules::{
     Action, Rule, RuleAction, RuleAmount, RuleError, RuleTrigger, SplitView as RuleSplit, Trigger,
 };
-pub use subscriptions::{Candidate, Payment, detect_subscriptions};
+pub use subscriptions::{Candidate, Payment, detect_subscriptions, due_dates_until};
 pub use transaction::{NewSplit, NewTransactionGroup, SplitMeta, ValidatedGroup, ValidatedSplit};
 pub use validation::validate_group;
 

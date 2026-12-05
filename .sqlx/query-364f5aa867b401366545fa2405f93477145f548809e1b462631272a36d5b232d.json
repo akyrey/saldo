@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT s.destination_account_id AS \"id!\" FROM splits s\n           WHERE s.household_id = ?1 AND s.kind = 'withdrawal' AND s.date > ?2 AND s.date <= ?3\n           UNION\n           SELECT rs.destination_account_id AS \"id!\" FROM recurrence_splits rs\n           JOIN recurrences r ON r.id = rs.recurrence_id AND r.household_id = rs.household_id\n           WHERE rs.household_id = ?1 AND r.active = 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "splits",
+            "name": "destination_account_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "364f5aa867b401366545fa2405f93477145f548809e1b462631272a36d5b232d"
+}

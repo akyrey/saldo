@@ -49,9 +49,11 @@ function Uncategorised({ data }: { data: Attention["uncategorised"] }) {
   );
 }
 
-function OverdueBills({ bills }: { bills: Attention["overdue_bills"] }) {
+type BillRows = Attention["overdue_bills"];
+
+function BillList({ title, bills }: { title: string; bills: BillRows }) {
   return (
-    <Section title="Overdue bills" count={bills.length}>
+    <Section title={title} count={bills.length}>
       {bills.length === 0 ? <Nothing /> : null}
       <ul className="grid gap-1">
         {bills.map((bill) => (
@@ -139,9 +141,10 @@ export function AttentionPage() {
             </p>
           ) : null}
           <Uncategorised data={data.uncategorised} />
-          <OverdueBills bills={data.overdue_bills} />
+          <BillList title="Overdue bills" bills={data.overdue_bills} />
           <Drafts drafts={data.statement_drafts} />
           <StaleReconciliations stale={data.stale_reconciliations} />
+          <BillList title="Bills due this month" bills={data.bills_due_this_month} />
         </div>
       ) : null}
     </div>

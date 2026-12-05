@@ -48,7 +48,8 @@ fn describe(name: &str) -> (&'static str, Value) {
         ),
         "needs_attention" => (
             "What needs a decision: uncategorised transactions of the last 90 days, overdue \
-             bills, statement imports left in draft, accounts not reconciled for 45 days.",
+             bills, statement imports left in draft, accounts not reconciled for 45 days; also \
+             the bills still due this month (not counted in the total).",
             object(json!({}), &[]),
         ),
         "list_accounts" => (
@@ -134,7 +135,8 @@ fn describe(name: &str) -> (&'static str, Value) {
         ),
         "safe_to_spend" => (
             "How much can still be spent this month in the primary currency, after bills, \
-             planned transactions, budgets and savings, with the breakdown.",
+             planned transactions, budgets, savings and payments that repeated in past months, \
+             with the breakdown.",
             object(json!({}), &[]),
         ),
         _ => ("", object(json!({}), &[])),

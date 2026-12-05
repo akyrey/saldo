@@ -136,6 +136,12 @@ impl App {
         );
         let attachments =
             AttachmentService::new(pool.clone(), clock.clone(), PathBuf::from(DEFAULT_DATA_DIR));
+        let subscriptions = SubscriptionService::new(
+            pool.clone(),
+            clock.clone(),
+            bills.clone(),
+            transactions.clone(),
+        );
         Self {
             snapshots: SnapshotService::new(pool.clone(), PathBuf::from(DEFAULT_DATA_DIR)),
             export: ExportService::new(
@@ -166,12 +172,6 @@ impl App {
                 clock.clone(),
                 PathBuf::from(DEFAULT_DATA_DIR),
             ),
-            subscriptions: SubscriptionService::new(
-                pool.clone(),
-                clock.clone(),
-                bills.clone(),
-                transactions.clone(),
-            ),
             bills,
             categories: CategoryService::new(pool.clone(), clock.clone()),
             currencies: CurrencyService::new(pool.clone()),
@@ -186,7 +186,9 @@ impl App {
                 clock.clone(),
                 BudgetService::new(pool.clone(), clock.clone()),
                 ReportService::new(pool.clone()),
+                subscriptions.clone(),
             ),
+            subscriptions,
             alerts: AlertService::new(
                 pool.clone(),
                 clock.clone(),

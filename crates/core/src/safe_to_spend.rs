@@ -17,6 +17,9 @@ pub struct Parts {
     pub budgets: i64,
     pub piggy_banks: i64,
     pub savings_transfers: i64,
+    /// Payments past months suggest are still to come (no bill or
+    /// recurrence covers them).
+    pub likely: i64,
 }
 
 /// Income minus everything spent or set aside; `None` on overflow.
@@ -29,6 +32,7 @@ pub fn safe_to_spend(p: &Parts) -> Option<i64> {
         p.budgets,
         p.piggy_banks,
         p.savings_transfers,
+        p.likely,
     ]
     .into_iter()
     .try_fold(income, i64::checked_sub)
@@ -91,13 +95,14 @@ mod tests {
             budgets: 20_000,
             piggy_banks: 10_000,
             savings_transfers: 15_000,
+            likely: 4_000,
         };
-        assert_eq!(safe_to_spend(&parts), Some(30_000));
+        assert_eq!(safe_to_spend(&parts), Some(26_000));
         let short = Parts {
             spent: 300_000,
             ..parts
         };
-        assert_eq!(safe_to_spend(&short), Some(-220_000));
+        assert_eq!(safe_to_spend(&short), Some(-224_000));
         let huge = Parts {
             spent: i64::MIN,
             ..Parts::default()

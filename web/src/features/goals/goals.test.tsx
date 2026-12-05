@@ -58,6 +58,7 @@ const SAFE = {
     budgets: ZERO,
     piggy_banks: ZERO,
     savings_transfers: ZERO,
+    likely: "12.99",
   },
   items: [
     {
@@ -67,6 +68,14 @@ const SAFE = {
       title: "Internet",
       date: "2026-11-20",
       amount: "120.00",
+    },
+    {
+      part: "likely",
+      source: "subscription",
+      source_id: "a9",
+      title: "Streaming",
+      date: "2026-11-22",
+      amount: "12.99",
     },
   ],
 };
@@ -109,6 +118,8 @@ describe("dashboard goals and safe to spend", () => {
     expect(figure.className).toMatch(/text-destructive/);
     expect(screen.getByText(/a day for 18 days/)).toBeInTheDocument();
     expect(screen.getByText("Internet (2026-11-20)")).toBeInTheDocument();
+    expect(screen.getByText("− Likely payments (from past months)")).toBeInTheDocument();
+    expect(screen.getByText("Streaming (2026-11-22)")).toBeInTheDocument();
     const goal = await screen.findByTestId("goal");
     expect(within(goal).getByText("On track")).toBeInTheDocument();
     expect(within(goal).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "75");

@@ -28,7 +28,8 @@ pub struct AttentionQuery {
 }
 
 /// Uncategorised transactions of the last 90 days, overdue bills, statement
-/// imports left in draft and accounts not reconciled for 45 days.
+/// imports left in draft and accounts not reconciled for 45 days, plus the
+/// bills still due this month (not counted in `total`).
 #[utoipa::path(get, path = "/attention", tag = "attention", params(AttentionQuery),
     responses((status = 200, body = Data<AttentionView>), (status = 422, body = ErrorEnvelope)),
     security(("bearer" = []), ("cookie" = [])))]

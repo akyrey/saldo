@@ -20,6 +20,17 @@ const ATTENTION = {
       currency: "EUR",
     },
   ],
+  bills_due_this_month: [
+    {
+      bill_id: "b2",
+      name: "Internet",
+      period_id: "p2",
+      due_date: "2026-11-20",
+      amount_min: "25.00",
+      amount_max: "30.00",
+      currency: "EUR",
+    },
+  ],
   statement_drafts: [
     {
       id: "i1",
@@ -58,6 +69,8 @@ describe("AttentionPage", () => {
     expect(review.getAttribute("href")).toContain("category_id=none");
     expect(review.getAttribute("href")).toContain("from=2026-08-15");
     expect(screen.getByRole("link", { name: "Rent" })).toHaveAttribute("href", "/bills/b1");
+    expect(screen.getByRole("link", { name: "Internet" })).toHaveAttribute("href", "/bills/b2");
+    expect(screen.getByText("due 2026-11-20 · 25.00–30.00 EUR")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Checking: november.xlsx" })).toHaveAttribute(
       "href",
       "/statement-imports/i1",
@@ -76,6 +89,7 @@ describe("AttentionPage", () => {
       total: 0,
       uncategorised: { count: 0, from: "2026-08-15", to: "2026-11-13" },
       overdue_bills: [],
+      bills_due_this_month: [],
       statement_drafts: [],
       stale_reconciliations: [],
     });

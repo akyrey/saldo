@@ -42,13 +42,19 @@ pub struct SafeToSpendParts {
     pub piggy_banks: String,
     /// Planned transfers into savings accounts.
     pub savings_transfers: String,
+    /// Payments that repeated in past months (as found by subscription
+    /// suggestions) and are due again by the month end, at their highest
+    /// amount. Counterparties a bill, an active recurrence or a transaction
+    /// dated later this month already covers are left out.
+    pub likely: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
 pub struct SafeToSpendItem {
     /// The part it belongs to, as named in `parts`.
     pub part: String,
-    /// `transaction`, `recurrence`, `bill`, `budget` or `piggy_bank`.
+    /// `transaction`, `recurrence`, `bill`, `budget`, `piggy_bank` or
+    /// `subscription` (`source_id` is then the expense account paid).
     pub source: String,
     pub source_id: String,
     pub title: String,
