@@ -4,6 +4,12 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-05
+
+### Added
+
+- Safe to spend this month has a "Usual spending still to come" row: per category, what you usually spend in a month (the higher of the last 12 months' and the last 3 months' averages) minus what you have spent so far, but never less than your usual daily pace for the days left. Bills, recurring transactions, repeating payments and spending under a budget are left out, since the other rows already count them.
+
 ## [0.17.0] - 2026-12-05
 
 ### Added
