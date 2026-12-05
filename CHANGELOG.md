@@ -4,7 +4,11 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-06
+
 ### Changed
+
+- Transactions on archived accounts can be saved: the editor warns that an account is archived and asks "Save anyway?". Archived accounts are marked in the transaction list with a dashed outline and an archive icon.
 
 - "Usual spending still to come" now uses what a typical month costs: the higher of the median of the last 6 months and the median of the last 3, instead of 12- and 3-month averages. A single big payment in a category you rarely use (a vet bill, a dentist) no longer counts as usual spending every month.
 
