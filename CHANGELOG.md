@@ -4,6 +4,16 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-05
+
+### Added
+
+- Safe to spend: a checkbox on "Usual spending still to come" leaves it out of the total (it stays listed, struck through). The choice is remembered on each device.
+
+### Changed
+
+- The categories under "Usual spending still to come" are collapsed; click "N categories" to see them.
+
 ## [0.18.0] - 2026-12-05
 
 ### Added
