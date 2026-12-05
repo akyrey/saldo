@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE rule_triggers SET value = ? WHERE kind = 'category_is' AND value = ?\n           AND rule_id IN (SELECT id FROM rules WHERE household_id = ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "4fea3ea3567ebc843a700a8c5058379633e43fdd3deb309aa4bf93e4b6c67d23"
+}

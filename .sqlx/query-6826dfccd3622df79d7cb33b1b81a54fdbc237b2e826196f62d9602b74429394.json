@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE saved_views SET filters = json_set(filters, '$.category_id', ?)\n         WHERE household_id = ? AND json_extract(filters, '$.category_id') = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "6826dfccd3622df79d7cb33b1b81a54fdbc237b2e826196f62d9602b74429394"
+}

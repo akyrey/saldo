@@ -1,4 +1,9 @@
 //! Categories: a name per household, optionally with notes and a colour.
+//! [`merge`] folds one category into another.
+
+mod merge;
+
+pub use merge::{CategoryMerge, CategoryMergeView};
 
 use saldo_core::CategoryId;
 use serde::Serialize;

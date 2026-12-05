@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE statement_lines SET category_id = ? WHERE category_id = ?\n           AND import_id IN (SELECT id FROM statement_imports WHERE household_id = ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "03860192eda409cf9e6eaea6828d6887c0ca73b395940c36bb580ec7156d540f"
+}

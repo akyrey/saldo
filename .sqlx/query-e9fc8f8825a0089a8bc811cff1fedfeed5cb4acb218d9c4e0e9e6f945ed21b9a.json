@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE categories SET notes = coalesce(notes, ?), color = coalesce(color, ?),\n                 updated_at = ?\n             WHERE household_id = ? AND id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "e9fc8f8825a0089a8bc811cff1fedfeed5cb4acb218d9c4e0e9e6f945ed21b9a"
+}

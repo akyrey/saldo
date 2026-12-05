@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE splits SET category_id = ? WHERE household_id = ? AND category_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "8d475fc8d6e61ed0ef2ecc8dec2719b71031c957df0544ebe7aa738f7334d792"
+}

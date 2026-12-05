@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE recurrence_splits SET category_id = ? WHERE household_id = ? AND category_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "f4e27fe0e3c058b8ccf84f873770022f82ccda16ed144565252c4436a69ba8a5"
+}

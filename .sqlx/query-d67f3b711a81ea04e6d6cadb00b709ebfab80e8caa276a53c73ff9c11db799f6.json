@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE external_refs SET local_id = ?\n         WHERE household_id = ? AND entity_type = 'category' AND local_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "d67f3b711a81ea04e6d6cadb00b709ebfab80e8caa276a53c73ff9c11db799f6"
+}
