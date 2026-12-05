@@ -6609,7 +6609,7 @@
         "tags": [
           "reports"
         ],
-        "summary": "This month's income (received and planned) minus what was spent and what\nis committed: bills, planned withdrawals, what budgets have left, piggy\nbank targets and transfers into savings. Primary currency only.",
+        "summary": "This month's income (received and planned) minus what was spent and what\nis committed: bills, planned withdrawals, what budgets have left, piggy\nbank targets, transfers into savings, likely payments and usual spending\nper category. Primary currency only.",
         "operationId": "safe_to_spend",
         "parameters": [
           {
@@ -6619,6 +6619,15 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "include_usual",
+            "in": "query",
+            "description": "Subtract the usual spending per category (default true); when false\nit is still listed.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -15959,6 +15968,7 @@
               "safe_to_spend",
               "per_day",
               "days_left",
+              "usual_included",
               "parts",
               "items"
             ],
@@ -15995,6 +16005,10 @@
               },
               "to": {
                 "type": "string"
+              },
+              "usual_included": {
+                "type": "boolean",
+                "description": "Whether `parts.usual` is subtracted (`include_usual`, default true);\nwhen false it is still listed with its items."
               }
             }
           }
@@ -22389,6 +22403,7 @@
           "safe_to_spend",
           "per_day",
           "days_left",
+          "usual_included",
           "parts",
           "items"
         ],
@@ -22425,6 +22440,10 @@
           },
           "to": {
             "type": "string"
+          },
+          "usual_included": {
+            "type": "boolean",
+            "description": "Whether `parts.usual` is subtracted (`include_usual`, default true);\nwhen false it is still listed with its items."
           }
         }
       },

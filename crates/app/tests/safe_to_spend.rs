@@ -429,6 +429,21 @@ async fn usual_spending_per_category_is_still_to_come() {
         ]
     );
     assert_eq!(view.parts.usual, "320.00");
+    assert!(view.usual_included);
+
+    // Left out of the figure on request, still listed.
+    let without = app
+        .safe_to_spend
+        .current_with(&ctx, Scope::Household, false)
+        .await
+        .unwrap();
+    assert!(!without.usual_included);
+    assert_eq!(without.parts.usual, "320.00");
+    // In minor units: "-532.99" -> -53299.
+    let minor = |v: &saldo_app::safe_to_spend::SafeToSpendView| -> i64 {
+        v.safe_to_spend.replace('.', "").parse().unwrap()
+    };
+    assert_eq!(minor(&without) - minor(&view), 32_000);
 }
 
 fn groceries_recurrence(

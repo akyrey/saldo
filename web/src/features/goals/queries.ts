@@ -12,11 +12,18 @@ export const goalsQuery = queryOptions({
   queryFn: async () => (await call(api.GET("/api/v1/net-worth-goals"))).data,
 });
 
-export const safeToSpendQuery = (scope?: string) =>
+/** Without `includeUsual`, the usual spending is listed but not subtracted. */
+export const safeToSpendQuery = (scope?: string, includeUsual = true) =>
   queryOptions({
-    queryKey: ["reports", "safe-to-spend", scope ?? "household"],
+    queryKey: ["reports", "safe-to-spend", scope ?? "household", includeUsual],
     queryFn: async () =>
-      (await call(api.GET("/api/v1/reports/safe-to-spend", { params: { query: { scope } } }))).data,
+      (
+        await call(
+          api.GET("/api/v1/reports/safe-to-spend", {
+            params: { query: { scope, include_usual: includeUsual ? undefined : false } },
+          }),
+        )
+      ).data,
   });
 
 export async function createGoal(body: CreateGoal): Promise<Goal> {

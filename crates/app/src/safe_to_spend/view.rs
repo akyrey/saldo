@@ -14,6 +14,9 @@ pub struct SafeToSpendView {
     /// `safe_to_spend` over the days left, today included, rounded down.
     pub per_day: String,
     pub days_left: i64,
+    /// Whether `parts.usual` is subtracted (`include_usual`, default true);
+    /// when false it is still listed with its items.
+    pub usual_included: bool,
     pub parts: SafeToSpendParts,
     /// What each part is made of (not `income_received` and `spent`, which
     /// are this month's cash flow).

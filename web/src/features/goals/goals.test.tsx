@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { CURRENCIES, fakeApi, json, list, ME, MEMBERS } from "@/test/fake-api";
 import { renderApp } from "@/test/render-app";
 import { progressWidth } from "./progress";
+import { INCLUDE_USUAL_KEY } from "./usual-preference";
 
 beforeAll(() => {
   vi.stubGlobal(
@@ -49,6 +50,7 @@ const SAFE = {
   safe_to_spend: "-20.00",
   per_day: "-1.12",
   days_left: 18,
+  usual_included: true,
   parts: {
     income_received: "2000.00",
     income_planned: ZERO,
@@ -134,6 +136,36 @@ describe("dashboard goals and safe to spend", () => {
     const goal = await screen.findByTestId("goal");
     expect(within(goal).getByText("On track")).toBeInTheDocument();
     expect(within(goal).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "75");
+  });
+
+  it("collapses the usual spending and leaves it out of the total on request", async () => {
+    localStorage.removeItem(INCLUDE_USUAL_KEY);
+    const seen = api({
+      "GET /api/v1/reports/safe-to-spend": (request: Request) =>
+        json(200, {
+          data:
+            new URL(request.url).searchParams.get("include_usual") === "false"
+              ? { ...SAFE, usual_included: false, safe_to_spend: "280.00" }
+              : SAFE,
+        }),
+    });
+    renderApp("/reports");
+    await screen.findByTestId("safe-to-spend");
+    const summary = screen.getByText("1 category");
+    expect(summary.closest("details")).not.toHaveAttribute("open");
+
+    const box = screen.getByRole("checkbox", {
+      name: "Count usual spending still to come in the total",
+    });
+    expect(box).toBeChecked();
+    await userEvent.click(box);
+
+    await waitFor(() => expect(screen.getByTestId("safe-to-spend")).toHaveTextContent("€280.00"));
+    expect(screen.getByText(/without usual spending/)).toBeInTheDocument();
+    expect(screen.getByText(/\(not counted\)/)).toBeInTheDocument();
+    expect(seen.some((r) => r.url.includes("include_usual=false"))).toBe(true);
+    expect(localStorage.getItem(INCLUDE_USUAL_KEY)).toBe("false");
+    localStorage.removeItem(INCLUDE_USUAL_KEY);
   });
 
   it("adds a goal from the net worth report", async () => {

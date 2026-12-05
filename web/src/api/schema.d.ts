@@ -1513,7 +1513,8 @@ export interface paths {
     /**
      * This month's income (received and planned) minus what was spent and what
      *     is committed: bills, planned withdrawals, what budgets have left, piggy
-     *     bank targets and transfers into savings. Primary currency only.
+     *     bank targets, transfers into savings, likely payments and usual spending
+     *     per category. Primary currency only.
      */
     get: operations["safe_to_spend"];
     put?: never;
@@ -4042,6 +4043,11 @@ export interface components {
         /** @description Income (received and planned) minus everything spent or committed. */
         safe_to_spend: string;
         to: string;
+        /**
+         * @description Whether `parts.usual` is subtracted (`include_usual`, default true);
+         *     when false it is still listed with its items.
+         */
+        usual_included: boolean;
       };
     };
     /** @description A single result. */
@@ -5988,6 +5994,11 @@ export interface components {
       /** @description Income (received and planned) minus everything spent or committed. */
       safe_to_spend: string;
       to: string;
+      /**
+       * @description Whether `parts.usual` is subtracted (`include_usual`, default true);
+       *     when false it is still listed with its items.
+       */
+      usual_included: boolean;
     };
     SaveAsTemplateRequest: {
       /** @description Unique in the household. */
@@ -10666,6 +10677,11 @@ export interface operations {
       query?: {
         /** @description `household` (default), `mine` or `user:<id>`. */
         scope?: string;
+        /**
+         * @description Subtract the usual spending per category (default true); when false
+         *     it is still listed.
+         */
+        include_usual?: boolean;
       };
       header?: never;
       path?: never;

@@ -72,10 +72,22 @@ impl SafeToSpendService {
         }
     }
 
+    /// This month's figure with every part counted.
     pub async fn current(
         &self,
         ctx: &HouseholdCtx,
         scope: Scope,
+    ) -> Result<SafeToSpendView, AppError> {
+        self.current_with(ctx, scope, true).await
+    }
+
+    /// Like [`Self::current`]; with `include_usual` false the usual spending
+    /// is still listed but not subtracted.
+    pub async fn current_with(
+        &self,
+        ctx: &HouseholdCtx,
+        scope: Scope,
+        include_usual: bool,
     ) -> Result<SafeToSpendView, AppError> {
         let (today, currency) = {
             let mut conn = self.pool.acquire().await?;
@@ -114,7 +126,11 @@ impl SafeToSpendService {
             likely: total("likely"),
             usual: total("usual"),
         };
-        let result = safe_to_spend(&sums)
+        let counted = Parts {
+            usual: if include_usual { sums.usual } else { 0 },
+            ..sums
+        };
+        let result = safe_to_spend(&counted)
             .ok_or_else(|| AppError::Internal("safe to spend too large".to_string()))?;
         let days_left = (month.end - today).num_days() + 1;
         let money = |minor: i64| Money::new(minor, currency.code()).to_decimal_string(&currency);
@@ -125,6 +141,7 @@ impl SafeToSpendService {
             safe_to_spend: money(result),
             per_day: money(per_day(result, days_left)),
             days_left,
+            usual_included: include_usual,
             parts: parts_view(&sums, &currency),
             items: items
                 .into_iter()

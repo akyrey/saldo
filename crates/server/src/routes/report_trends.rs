@@ -35,11 +35,15 @@ pub fn router() -> OpenApiRouter<AppState> {
 pub struct SafeToSpendParams {
     /// `household` (default), `mine` or `user:<id>`.
     pub scope: Option<String>,
+    /// Subtract the usual spending per category (default true); when false
+    /// it is still listed.
+    pub include_usual: Option<bool>,
 }
 
 /// This month's income (received and planned) minus what was spent and what
 /// is committed: bills, planned withdrawals, what budgets have left, piggy
-/// bank targets and transfers into savings. Primary currency only.
+/// bank targets, transfers into savings, likely payments and usual spending
+/// per category. Primary currency only.
 #[utoipa::path(get, path = "/reports/safe-to-spend", tag = "reports", params(SafeToSpendParams),
     responses((status = 200, body = Data<SafeToSpendView>), (status = 422, body = ErrorEnvelope)), security(("bearer" = []), ("cookie" = [])))]
 pub async fn safe_to_spend(
@@ -50,7 +54,11 @@ pub async fn safe_to_spend(
     let view = state
         .app
         .safe_to_spend
-        .current(&auth.ctx, scope(params.scope.as_deref())?)
+        .current_with(
+            &auth.ctx,
+            scope(params.scope.as_deref())?,
+            params.include_usual.unwrap_or(true),
+        )
         .await?;
     Ok(Json(Data::new(view)))
 }

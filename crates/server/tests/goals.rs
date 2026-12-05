@@ -52,6 +52,12 @@ async fn goals_and_safe_to_spend_over_http() {
     let safe = server.get("/api/v1/reports/safe-to-spend", &auth).await;
     assert_eq!(safe.status, StatusCode::OK, "{}", safe.body);
     assert_eq!(safe.body["data"]["safe_to_spend"], "0.00");
+    assert_eq!(safe.body["data"]["usual_included"], true);
+    let without = server
+        .get("/api/v1/reports/safe-to-spend?include_usual=false", &auth)
+        .await;
+    assert_eq!(without.status, StatusCode::OK, "{}", without.body);
+    assert_eq!(without.body["data"]["usual_included"], false);
     let scoped = server
         .get("/api/v1/reports/safe-to-spend?scope=everyone", &auth)
         .await;
