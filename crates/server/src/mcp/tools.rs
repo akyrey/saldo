@@ -135,8 +135,8 @@ fn describe(name: &str) -> (&'static str, Value) {
         ),
         "safe_to_spend" => (
             "How much can still be spent this month in the primary currency, after bills, \
-             planned transactions, budgets, savings and payments that repeated in past months, \
-             with the breakdown.",
+             planned transactions, budgets, savings, payments that repeated in past months and \
+             what each category usually costs for the rest of the month, with the breakdown.",
             object(json!({}), &[]),
         ),
         _ => ("", object(json!({}), &[])),

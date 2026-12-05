@@ -14,24 +14,22 @@ use super::parts::minor;
 use super::{Item, Month};
 use crate::ctx::HouseholdCtx;
 use crate::error::{AppError, parse_stored};
-use crate::scope::Scope;
-use crate::subscriptions::SubscriptionService;
+use crate::subscriptions::SubscriptionCandidateView;
 
 /// One item per expected due date of each suggestion in the primary
 /// currency, at its highest amount, sorted by date then name. Suggestions
 /// already linked to a bill never appear (the detector leaves them out).
 pub(super) async fn payments(
     pool: &SqlitePool,
-    subscriptions: &SubscriptionService,
+    candidates: &[SubscriptionCandidateView],
     ctx: &HouseholdCtx,
-    scope: Scope,
     month: Month,
     currency: &Currency,
 ) -> Result<Vec<Item>, AppError> {
     let code = currency.code().to_string();
     let planned = planned_counterparties(pool, ctx, month).await?;
     let mut items = Vec::new();
-    for candidate in subscriptions.candidates(ctx, scope).await? {
+    for candidate in candidates {
         if candidate.currency != code || planned.contains(&candidate.account_id) {
             continue;
         }

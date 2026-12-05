@@ -5918,7 +5918,8 @@ export interface components {
       part: string;
       /**
        * @description `transaction`, `recurrence`, `bill`, `budget`, `piggy_bank` or
-       *     `subscription` (`source_id` is then the expense account paid).
+       *     `subscription` (`source_id` is then the expense account paid) or
+       *     `category` (`source_id` is the category, empty for uncategorised).
        */
       source: string;
       source_id: string;
@@ -5958,6 +5959,16 @@ export interface components {
       savings_transfers: string;
       /** @description Withdrawals from the 1st of the month to today. */
       spent: string;
+      /**
+       * @description Per category (and uncategorised): what it usually costs per month,
+       *     the larger of the average over the last 12 complete months and over
+       *     the last 3, minus what was spent this month, but at least the usual
+       *     daily pace for the days left. Only withdrawals in the primary
+       *     currency count, leaving out those linked to a bill, created by a
+       *     recurrence, paid to a repeating payee (`likely`) or under a budget
+       *     with a limit this month (`budgets`).
+       */
+      usual: string;
     };
     SafeToSpendView: {
       /** @description The household's primary currency; other currencies are left out. */

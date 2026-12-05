@@ -47,6 +47,14 @@ pub struct SafeToSpendParts {
     /// amount. Counterparties a bill, an active recurrence or a transaction
     /// dated later this month already covers are left out.
     pub likely: String,
+    /// Per category (and uncategorised): what it usually costs per month,
+    /// the larger of the average over the last 12 complete months and over
+    /// the last 3, minus what was spent this month, but at least the usual
+    /// daily pace for the days left. Only withdrawals in the primary
+    /// currency count, leaving out those linked to a bill, created by a
+    /// recurrence, paid to a repeating payee (`likely`) or under a budget
+    /// with a limit this month (`budgets`).
+    pub usual: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
@@ -54,7 +62,8 @@ pub struct SafeToSpendItem {
     /// The part it belongs to, as named in `parts`.
     pub part: String,
     /// `transaction`, `recurrence`, `bill`, `budget`, `piggy_bank` or
-    /// `subscription` (`source_id` is then the expense account paid).
+    /// `subscription` (`source_id` is then the expense account paid) or
+    /// `category` (`source_id` is the category, empty for uncategorised).
     pub source: String,
     pub source_id: String,
     pub title: String,

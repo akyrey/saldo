@@ -43,6 +43,7 @@ export const PART_LABELS: Record<string, string> = {
   piggy_banks: "Piggy bank targets",
   savings_transfers: "Transfers to savings",
   likely: "Likely payments (from past months)",
+  usual: "Usual spending still to come",
 };
 
 /** Parts that add to the figure; the rest subtract. */

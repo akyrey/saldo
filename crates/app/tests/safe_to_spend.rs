@@ -290,3 +290,156 @@ fn rent_recurrence(
         }],
     }
 }
+
+async fn category(
+    test: &common::TestApp,
+    ctx: &saldo_app::ctx::HouseholdCtx,
+    name: &str,
+) -> String {
+    test.app
+        .categories
+        .create(
+            ctx,
+            Origin::Api,
+            saldo_app::categories::NewCategory {
+                name: name.into(),
+                notes: None,
+                color: None,
+            },
+        )
+        .await
+        .unwrap()
+        .id
+}
+
+#[tokio::test]
+async fn usual_spending_per_category_is_still_to_come() {
+    let (test, setup) = with_household().await;
+    let ctx = setup.ctx;
+    let app = &test.app;
+    let checking = account(&test, &ctx, "Checking", "asset", None).await;
+    let shop = account(&test, &ctx, "Shop", "expense", None).await;
+    let misc = account(&test, &ctx, "Misc", "expense", None).await;
+    let streaming = account(&test, &ctx, "Streaming", "expense", None).await;
+    let groceries = category(&test, &ctx, "Groceries").await;
+    let fun = category(&test, &ctx, "Fun").await;
+    let budget = app
+        .budgets
+        .create(
+            &ctx,
+            Origin::Api,
+            NewBudget {
+                name: "Take away".into(),
+                ..NewBudget::default()
+            },
+        )
+        .await
+        .unwrap();
+    let limit = NewBudgetLimit {
+        start_date: date(1),
+        end_date: date(30),
+        amount: "100".into(),
+        currency: None,
+        notes: None,
+    };
+    app.budgets
+        .create_limit(&ctx, Origin::Api, budget.id.parse().unwrap(), limit)
+        .await
+        .unwrap();
+    let book = |to: &saldo_app::accounts::AccountView,
+                on: NaiveDate,
+                amount: &str,
+                cat: Option<&str>,
+                budget_id: Option<&str>| {
+        let mut input = split(1, &checking, to, amount);
+        input.date = on;
+        input.category_id = cat.map(|c| c.parse().unwrap());
+        input.budget_id = budget_id.map(|b| b.parse().unwrap());
+        app.transactions
+            .create(&ctx, Origin::Api, group(vec![input]))
+    };
+    for m in [8, 9, 10] {
+        // Groceries: 400 in each of the last three months.
+        book(&shop, day(2026, m, 3), "400", Some(&groceries), None)
+            .await
+            .unwrap();
+        // A repeating payment counts as likely, not usual.
+        book(&streaming, day(2026, m, 20), "12.99", Some(&fun), None)
+            .await
+            .unwrap();
+    }
+    // Under a budget with a limit this month: the budget covers it.
+    book(
+        &shop,
+        day(2026, 10, 8),
+        "1000",
+        Some(&groceries),
+        Some(&budget.id),
+    )
+    .await
+    .unwrap();
+    // Uncategorised: 60 once in October.
+    book(&misc, day(2026, 10, 10), "60", None, None)
+        .await
+        .unwrap();
+    // This month so far.
+    book(&shop, day(2026, 11, 5), "100", Some(&groceries), None)
+        .await
+        .unwrap();
+    // A recurrence's own transactions are planned, not usual.
+    let rent = app
+        .recurrences
+        .create(
+            &ctx,
+            Origin::Api,
+            groceries_recurrence(&checking, &shop, &groceries),
+        )
+        .await
+        .unwrap();
+    app.recurrences
+        .fire(
+            &ctx,
+            Origin::Api,
+            rent.id.parse().unwrap(),
+            day(2026, 10, 15),
+        )
+        .await
+        .unwrap();
+
+    let view = app
+        .safe_to_spend
+        .current(&ctx, Scope::Household)
+        .await
+        .unwrap();
+
+    // Groceries: usual 400 (the last three months), 100 spent, 18 of 30
+    // days left: 300 by amount beats 240 by pace. Uncategorised: usual 20
+    // (60 over three months), 20 by amount beats 12 by pace.
+    let usual: Vec<_> = view
+        .items
+        .iter()
+        .filter(|i| i.part == "usual")
+        .map(|i| (i.title.as_str(), i.source.as_str(), i.amount.as_str()))
+        .collect();
+    assert_eq!(
+        usual,
+        vec![
+            ("Groceries", "category", "300.00"),
+            ("Uncategorised", "category", "20.00")
+        ]
+    );
+    assert_eq!(view.parts.usual, "320.00");
+}
+
+fn groceries_recurrence(
+    from: &saldo_app::accounts::AccountView,
+    to: &saldo_app::accounts::AccountView,
+    category: &str,
+) -> saldo_app::recurrences::RecurrenceInput {
+    let mut input = rent_recurrence(from, to);
+    input.first_date = day(2026, 12, 15);
+    input.repetitions[0].moment = "15".to_string();
+    input.splits[0].category_id = Some(category.parse().unwrap());
+    input.active = Some(false);
+    input
+}

@@ -1,11 +1,13 @@
 //! "Safe to spend this month" (Phase 10): this month's income, received and
 //! planned, minus what was spent and what is committed: bills, planned
 //! withdrawals, what budgets have left, piggy bank targets, transfers into
-//! savings and payments past months suggest are still to come. The sum is `saldo_core::safe_to_spend`; this module
+//! savings, payments past months suggest are still to come and what
+//! categories usually cost for the rest of the month. The sum is `saldo_core::safe_to_spend`; this module
 //! gathers the parts, in the primary currency only.
 
 mod likely;
 mod parts;
+mod usual;
 mod view;
 
 use chrono::{Datelike, Days, Months, NaiveDate};
@@ -89,17 +91,10 @@ impl SafeToSpendService {
             parts::planned(&self.pool, &self.reports, ctx, scope, month, &currency).await?;
         items.extend(parts::budgets(&self.budgets, ctx, month, &currency).await?);
         items.extend(parts::piggy_banks(&self.pool, ctx, month, &code).await?);
-        items.extend(
-            likely::payments(
-                &self.pool,
-                &self.subscriptions,
-                ctx,
-                scope,
-                month,
-                &currency,
-            )
-            .await?,
-        );
+        let candidates = self.subscriptions.candidates(ctx, scope).await?;
+        items.extend(likely::payments(&self.pool, &candidates, ctx, month, &currency).await?);
+        let repeating: Vec<String> = candidates.into_iter().map(|c| c.account_id).collect();
+        items.extend(usual::spending(&self.pool, ctx, scope, month, &code, &repeating).await?);
         let total = |part: &str| {
             items
                 .iter()
@@ -117,6 +112,7 @@ impl SafeToSpendService {
             piggy_banks: total("piggy_banks"),
             savings_transfers: total("savings_transfers"),
             likely: total("likely"),
+            usual: total("usual"),
         };
         let result = safe_to_spend(&sums)
             .ok_or_else(|| AppError::Internal("safe to spend too large".to_string()))?;
@@ -168,5 +164,6 @@ fn parts_view(p: &Parts, currency: &Currency) -> SafeToSpendParts {
         piggy_banks: money(p.piggy_banks),
         savings_transfers: money(p.savings_transfers),
         likely: money(p.likely),
+        usual: money(p.usual),
     }
 }

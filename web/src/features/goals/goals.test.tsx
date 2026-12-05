@@ -59,6 +59,7 @@ const SAFE = {
     piggy_banks: ZERO,
     savings_transfers: ZERO,
     likely: "12.99",
+    usual: "300.00",
   },
   items: [
     {
@@ -76,6 +77,14 @@ const SAFE = {
       title: "Streaming",
       date: "2026-11-22",
       amount: "12.99",
+    },
+    {
+      part: "usual",
+      source: "category",
+      source_id: "c1",
+      title: "Groceries",
+      date: null,
+      amount: "300.00",
     },
   ],
 };
@@ -120,6 +129,8 @@ describe("dashboard goals and safe to spend", () => {
     expect(screen.getByText("Internet (2026-11-20)")).toBeInTheDocument();
     expect(screen.getByText("− Likely payments (from past months)")).toBeInTheDocument();
     expect(screen.getByText("Streaming (2026-11-22)")).toBeInTheDocument();
+    expect(screen.getByText("− Usual spending still to come")).toBeInTheDocument();
+    expect(screen.getByText("Groceries")).toBeInTheDocument();
     const goal = await screen.findByTestId("goal");
     expect(within(goal).getByText("On track")).toBeInTheDocument();
     expect(within(goal).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "75");

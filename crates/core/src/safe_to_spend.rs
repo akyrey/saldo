@@ -20,6 +20,8 @@ pub struct Parts {
     /// Payments past months suggest are still to come (no bill or
     /// recurrence covers them).
     pub likely: i64,
+    /// What categories usually cost per month and is still to come.
+    pub usual: i64,
 }
 
 /// Income minus everything spent or set aside; `None` on overflow.
@@ -33,6 +35,7 @@ pub fn safe_to_spend(p: &Parts) -> Option<i64> {
         p.piggy_banks,
         p.savings_transfers,
         p.likely,
+        p.usual,
     ]
     .into_iter()
     .try_fold(income, i64::checked_sub)
@@ -42,6 +45,46 @@ pub fn safe_to_spend(p: &Parts) -> Option<i64> {
 /// shortfall is never understated. `days_left` is at least 1.
 pub fn per_day(amount: i64, days_left: i64) -> i64 {
     amount.div_euclid(days_left.max(1))
+}
+
+/// How many of the latest complete months the short average looks at.
+pub const RECENT_MONTHS: usize = 3;
+
+/// What a category usually costs per month, leaning high: the larger of the
+/// average over all `months` (complete months, oldest first, zero when
+/// nothing was spent) and the average over the last [`RECENT_MONTHS`], each
+/// rounded up.
+pub fn usual_monthly(months: &[i64]) -> i64 {
+    let recent = &months[months.len().saturating_sub(RECENT_MONTHS)..];
+    ceil_average(months).max(ceil_average(recent))
+}
+
+/// What is still to come of a `usual` month with `spent` already spent and
+/// `days_left` of `days_in_month` left (today included), leaning high: the
+/// larger of what is left of the usual amount and the usual daily pace for
+/// the days left (rounded up). Never negative.
+pub fn still_to_come(usual: i64, spent: i64, days_left: i64, days_in_month: i64) -> i64 {
+    let days_in_month = days_in_month.max(1);
+    let days_left = days_left.clamp(0, days_in_month);
+    let by_amount = usual.saturating_sub(spent);
+    let pace = i128::from(usual.max(0)) * i128::from(days_left);
+    let by_pace = ceil_div(pace, i128::from(days_in_month));
+    by_amount.max(by_pace).max(0)
+}
+
+fn ceil_average(values: &[i64]) -> i64 {
+    let sum: i128 = values.iter().map(|&v| i128::from(v)).sum();
+    let count = i128::try_from(values.len()).unwrap_or(i128::MAX);
+    if count == 0 {
+        return 0;
+    }
+    ceil_div(sum, count)
+}
+
+/// `n / d` rounded towards plus infinity, for `d > 0`; saturates at i64.
+fn ceil_div(n: i128, d: i128) -> i64 {
+    let quotient = n.div_euclid(d) + i128::from(n.rem_euclid(d) != 0);
+    i64::try_from(quotient).unwrap_or(if quotient < 0 { i64::MIN } else { i64::MAX })
 }
 
 /// What a piggy bank with a target date needs this month: the rest of the
@@ -96,13 +139,14 @@ mod tests {
             piggy_banks: 10_000,
             savings_transfers: 15_000,
             likely: 4_000,
+            usual: 6_000,
         };
-        assert_eq!(safe_to_spend(&parts), Some(26_000));
+        assert_eq!(safe_to_spend(&parts), Some(20_000));
         let short = Parts {
             spent: 300_000,
             ..parts
         };
-        assert_eq!(safe_to_spend(&short), Some(-224_000));
+        assert_eq!(safe_to_spend(&short), Some(-230_000));
         let huge = Parts {
             spent: i64::MIN,
             ..Parts::default()
@@ -138,5 +182,36 @@ mod tests {
         // Ends within the month: all of it.
         assert_eq!(prorate(300, d(11, 21), d(11, 30), d(11, 30)), 300);
         assert_eq!(prorate(-5, d(11, 21), d(11, 30), d(11, 30)), 0);
+    }
+
+    #[test]
+    fn usual_spending_takes_the_higher_average() {
+        // Twelve months of 380, the last three of 420: 420 is usual.
+        let mut months = [38_000; 12];
+        months[9..].fill(42_000);
+        assert_eq!(usual_monthly(&months), 42_000);
+        // A steady year with a quiet last quarter: the year wins.
+        let mut quiet = [40_000; 12];
+        quiet[9..].fill(10_000);
+        assert_eq!(usual_monthly(&quiet), 32_500);
+        // Rounded up; empty and all-zero histories are zero.
+        assert_eq!(usual_monthly(&[1, 0, 0]), 1);
+        assert_eq!(usual_monthly(&[]), 0);
+        assert_eq!(usual_monthly(&[0; 12]), 0);
+        assert_eq!(usual_monthly(&[-3, 0]), -1, "rounded towards plus infinity");
+    }
+
+    #[test]
+    fn still_to_come_keeps_the_higher_of_amount_left_and_pace() {
+        // 420 usual, 90 spent, 27 of 31 days left: 330 by amount, 365.81 by pace.
+        assert_eq!(still_to_come(42_000, 9_000, 27, 31), 36_581);
+        // Behind pace: the amount left wins.
+        assert_eq!(still_to_come(42_000, 0, 27, 31), 42_000);
+        // Already spent more than usual: the pace still counts.
+        assert_eq!(still_to_come(42_000, 50_000, 10, 30), 14_000);
+        // The last day, nothing usual, or nonsense days.
+        assert_eq!(still_to_come(42_000, 42_000, 1, 31), 1_355);
+        assert_eq!(still_to_come(0, 0, 27, 31), 0);
+        assert_eq!(still_to_come(42_000, 0, 5, 0), 42_000);
     }
 }
