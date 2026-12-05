@@ -57,7 +57,9 @@ impl TransactionService {
         if !apply_rules {
             return Ok((view, true));
         }
-        let view = self.run_rules(conn, ctx, origin, "create", view).await?;
+        let view = self
+            .run_rules(conn, ctx, origin, "create", view, false)
+            .await?;
         Ok((view, true))
     }
 }

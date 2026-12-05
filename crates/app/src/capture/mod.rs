@@ -151,6 +151,7 @@ impl CaptureService {
         let input = TransactionInput {
             title: None,
             splits: vec![split],
+            allow_inactive_accounts: false,
         };
         let input = crate::vouchers::expand(&mut tx, ctx, input).await?;
         let view = self

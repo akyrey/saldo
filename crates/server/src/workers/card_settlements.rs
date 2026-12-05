@@ -145,6 +145,7 @@ mod tests {
         let input = TransactionInput {
             title: None,
             splits: vec![purchase],
+            allow_inactive_accounts: false,
         };
         app.transactions
             .create(&ctx, Origin::Api, input)

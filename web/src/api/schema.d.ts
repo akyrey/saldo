@@ -6370,6 +6370,12 @@ export interface components {
       updated_at: string;
     };
     TransactionRequest: {
+      /**
+       * @description Save even though a split uses an archived account. Without it such a
+       *     split fails with `account_inactive`, which a client can show as a
+       *     warning and resend with this set.
+       */
+      allow_inactive_accounts?: boolean;
       splits: components["schemas"]["SplitRequest"][];
       title?: string | null;
     };

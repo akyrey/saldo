@@ -233,7 +233,16 @@ impl StatementService {
         let title = (splits.len() > 1).then(|| booked.description.clone());
         let view = self
             .transactions
-            .create_in(conn, ctx, origin, TransactionInput { title, splits })
+            .create_in(
+                conn,
+                ctx,
+                origin,
+                TransactionInput {
+                    title,
+                    splits,
+                    allow_inactive_accounts: false,
+                },
+            )
             .await?;
         line.split_id = view.splits.first().map(|s| s.id.clone());
         line.created_group_id = Some(view.id);

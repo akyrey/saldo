@@ -369,6 +369,50 @@ async fn transactions_filter_replace_and_delete() {
     assert_eq!(last.body["data"][0]["payload"]["data"]["title"], "Fixed");
 }
 
+/// Rule 8 on an update is a warning: the client resends with
+/// `allow_inactive_accounts` to save a group on an archived account.
+#[tokio::test]
+async fn archived_accounts_warn_on_update_unless_allowed() {
+    let server = server().await;
+    let owner = Auth::Cookie(server.setup_and_login().await);
+    let old = account(&server, &owner, "Old account", "asset").await;
+    let food = account(&server, &owner, "Food", "expense").await;
+    let group = create(
+        &server,
+        &owner,
+        "/api/v1/transactions",
+        json!({ "splits": [split("2026-11-05", &old, &food, "30")] }),
+    )
+    .await;
+    let archive = json!({ "active": false });
+    let account_path = format!("/api/v1/accounts/{old}");
+    let archived = server
+        .send(Method::PATCH, &account_path, Some(archive), &owner)
+        .await;
+    assert_eq!(archived.status, StatusCode::OK, "{}", archived.body);
+
+    let path = format!("/api/v1/transactions/{}", group["id"].as_str().unwrap());
+    let splits = json!([split("2026-11-05", &old, &food, "31")]);
+    let refused = server
+        .send(
+            Method::PUT,
+            &path,
+            Some(json!({ "splits": splits })),
+            &owner,
+        )
+        .await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        refused.body["error"]["details"][0]["code"],
+        "account_inactive"
+    );
+
+    let body = json!({ "splits": splits, "allow_inactive_accounts": true });
+    let saved = server.send(Method::PUT, &path, Some(body), &owner).await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.body);
+    assert_eq!(saved.body["data"]["splits"][0]["amount"], "31.00");
+}
+
 #[tokio::test]
 async fn categories_tags_and_currencies_over_http() {
     let server = server().await;

@@ -127,6 +127,11 @@ fn id_or_none(field: &str, text: Option<&str>) -> Result<(Option<Uuid>, bool), A
 pub struct TransactionRequest {
     pub title: Option<String>,
     pub splits: Vec<SplitRequest>,
+    /// Save even though a split uses an archived account. Without it such a
+    /// split fails with `account_inactive`, which a client can show as a
+    /// warning and resend with this set.
+    #[serde(default)]
+    pub allow_inactive_accounts: bool,
 }
 
 /// One split. Money moves from `source_id` to `destination_id`.
@@ -189,6 +194,7 @@ impl From<TransactionRequest> for TransactionInput {
         TransactionInput {
             title: body.title,
             splits,
+            allow_inactive_accounts: body.allow_inactive_accounts,
         }
     }
 }

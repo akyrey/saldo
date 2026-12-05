@@ -296,5 +296,6 @@ fn rewrite(
     Ok(TransactionInput {
         title: Some(proposal.description.clone()),
         splits,
+        allow_inactive_accounts: false,
     })
 }

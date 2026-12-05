@@ -83,6 +83,7 @@ async fn create(f: &Fixture, splits: Vec<SplitInput>) -> TransactionGroupView {
             TransactionInput {
                 title: None,
                 splits,
+                allow_inactive_accounts: false,
             },
         )
         .await

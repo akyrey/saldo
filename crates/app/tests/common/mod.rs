@@ -185,5 +185,6 @@ pub fn group(splits: Vec<SplitInput>) -> TransactionInput {
     TransactionInput {
         title: Some("Test".to_string()),
         splits,
+        allow_inactive_accounts: false,
     }
 }

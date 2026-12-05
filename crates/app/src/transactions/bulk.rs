@@ -65,6 +65,9 @@ impl TransactionService {
         for (index, id) in update.group_ids.iter().enumerate() {
             let view = load_one(&mut tx, ctx, &id.to_string()).await?;
             let mut input = input_from_view(&view)?;
+            // A bulk edit never changes accounts, so archived ones are old
+            // history the group already had.
+            input.allow_inactive_accounts = true;
             let mut changed = false;
             for split in &mut input.splits {
                 let withdrawal = is_withdrawal(&view, split)?;
@@ -228,5 +231,43 @@ fn for_group(index: usize, error: AppError) -> AppError {
         }
         AppError::Invalid { message, .. } => AppError::invalid(field, message),
         other => other,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use saldo_core::{AccountId, ValidationError};
+    use uuid::Uuid;
+
+    #[test]
+    fn errors_of_one_group_name_its_place_in_the_request() {
+        let account = AccountId(Uuid::from_u128(7));
+        let validation =
+            AppError::Validation(vec![ValidationError::AccountInactive { split: 0, account }]);
+        let invalid = AppError::invalid("splits[0].amount", "must be positive");
+
+        for (error, message) in [
+            (
+                validation,
+                format!("split 0: account {account} is inactive"),
+            ),
+            (invalid, "must be positive".to_string()),
+        ] {
+            match for_group(2, error) {
+                AppError::Invalid {
+                    field,
+                    message: got,
+                } => {
+                    assert_eq!(field, "group_ids[2]");
+                    assert_eq!(got, message);
+                }
+                other => panic!("expected an invalid field, got {other:?}"),
+            }
+        }
+        assert!(matches!(
+            for_group(2, AppError::NotFound),
+            AppError::NotFound
+        ));
     }
 }

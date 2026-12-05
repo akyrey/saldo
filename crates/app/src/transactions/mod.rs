@@ -41,6 +41,9 @@ pub const KINDS: [&str; 5] = [
 pub struct TransactionInput {
     pub title: Option<String>,
     pub splits: Vec<SplitInput>,
+    /// Lets splits use archived accounts (ledger rule 8 is then a warning the
+    /// person has accepted), so old transactions can still be fixed.
+    pub allow_inactive_accounts: bool,
 }
 
 /// One split as the client sends it. `currency` defaults to the currency of
@@ -106,8 +109,10 @@ impl TransactionService {
         origin: Origin,
         input: TransactionInput,
     ) -> Result<TransactionGroupView, AppError> {
+        let allow_inactive = input.allow_inactive_accounts;
         let view = self.write_create_in(&mut *conn, ctx, origin, input).await?;
-        self.run_rules(conn, ctx, origin, "create", view).await
+        self.run_rules(conn, ctx, origin, "create", view, allow_inactive)
+            .await
     }
 
     /// Creates the group without running the rules (a recurrence decides
@@ -180,15 +185,18 @@ impl TransactionService {
         id: GroupId,
         input: TransactionInput,
     ) -> Result<TransactionGroupView, AppError> {
+        let allow_inactive = input.allow_inactive_accounts;
         let view = self.write_replace_in(conn, ctx, origin, id, input).await?;
-        self.run_rules(conn, ctx, origin, "update", view).await
+        self.run_rules(conn, ctx, origin, "update", view, allow_inactive)
+            .await
     }
 
     /// Runs the household's rules for `trigger_on` on a just-saved group and
     /// saves their changes with `Origin::Rule`. Imports skip rules (Firefly
     /// already applied its own), and changes made by rules do not run rules
     /// again. A rule whose change breaks a ledger rule is logged and ignored,
-    /// so a misconfigured rule never blocks entering a transaction.
+    /// so a misconfigured rule never blocks entering a transaction. When the
+    /// person accepted archived accounts, the rules' changes may keep them.
     async fn run_rules(
         &self,
         conn: &mut SqliteConnection,
@@ -196,6 +204,7 @@ impl TransactionService {
         origin: Origin,
         trigger_on: &str,
         view: TransactionGroupView,
+        allow_inactive: bool,
     ) -> Result<TransactionGroupView, AppError> {
         if matches!(origin, Origin::Import | Origin::Rule) {
             return Ok(view);
@@ -203,6 +212,10 @@ impl TransactionService {
         let rules = crate::rules::engine::load(&mut *conn, ctx, trigger_on).await?;
         let Some(changed) = crate::rules::engine::changes(&mut *conn, &rules, &view).await? else {
             return Ok(view);
+        };
+        let changed = TransactionInput {
+            allow_inactive_accounts: allow_inactive,
+            ..changed
         };
         let id: GroupId = view
             .id

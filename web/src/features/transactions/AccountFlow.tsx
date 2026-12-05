@@ -1,4 +1,5 @@
 import {
+  Archive,
   ArrowRight,
   Briefcase,
   CircleHelp,
@@ -23,16 +24,27 @@ const TYPE_ICONS: Record<string, LucideIcon> = {
 function AccountChip({ account, muted }: { account: Account | undefined; muted: boolean }) {
   const Icon = (account && TYPE_ICONS[account.type]) ?? CircleHelp;
   const name = account?.name ?? "Unknown account";
+  // Archived accounts get a dashed amber outline and an archive mark, so old
+  // history stands out from accounts still in use.
+  const archived = account !== undefined && !account.active;
   return (
     <span
-      title={name}
+      title={archived ? `${name} (archived)` : name}
+      data-archived={archived || undefined}
       className={cn(
         "inline-flex max-w-full min-w-0 items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-xs",
         muted ? "text-muted-foreground" : "text-foreground",
+        archived && "border border-dashed border-cat-amber bg-cat-amber/10",
       )}
     >
       <Icon className="size-3 shrink-0 text-muted-foreground" aria-hidden />
       <span className="truncate">{name}</span>
+      {archived ? (
+        <>
+          <Archive className="size-3 shrink-0 text-cat-amber" aria-hidden />
+          <span className="sr-only">(archived)</span>
+        </>
+      ) : null}
     </span>
   );
 }

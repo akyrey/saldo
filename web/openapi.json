@@ -23634,6 +23634,10 @@
           "splits"
         ],
         "properties": {
+          "allow_inactive_accounts": {
+            "type": "boolean",
+            "description": "Save even though a split uses an archived account. Without it such a\nsplit fails with `account_inactive`, which a client can show as a\nwarning and resend with this set."
+          },
           "splits": {
             "type": "array",
             "items": {

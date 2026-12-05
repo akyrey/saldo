@@ -232,6 +232,7 @@ async fn template_rows(
             .iter()
             .map(|s| as_split_input(s, first_date))
             .collect(),
+        allow_inactive_accounts: false,
     };
     let validated = validate_template(&mut *conn, ctx, origin, group).await?;
     let mut rows = Vec::with_capacity(splits.len());

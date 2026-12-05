@@ -35,8 +35,9 @@ pub(crate) async fn validate(
         .map(core_account)
         .collect::<Result<Vec<_>, _>>()?;
     // Rule 8 (both accounts active) protects new entries. An import copies
-    // history, which may sit on accounts archived since, so it is exempt.
-    let accounts: Vec<Account> = if origin == Origin::Import {
+    // history, which may sit on accounts archived since, so it is exempt; a
+    // person fixing such history can accept the warning and save anyway.
+    let accounts: Vec<Account> = if origin == Origin::Import || input.allow_inactive_accounts {
         accounts
             .into_iter()
             .map(|a| Account { active: true, ..a })

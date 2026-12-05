@@ -72,6 +72,7 @@ pub(crate) async fn expand(
     input: TransactionInput,
 ) -> Result<TransactionInput, AppError> {
     let household_id = ctx.household_id.to_string();
+    let allow_inactive_accounts = input.allow_inactive_accounts;
     let mut plans: HashMap<String, Option<Plan>> = HashMap::new();
     let mut splits = Vec::with_capacity(input.splits.len());
     let mut expanded = false;
@@ -101,7 +102,11 @@ pub(crate) async fn expand(
         None if expanded => splits.first().map(|s| s.description.clone()),
         title => title,
     };
-    Ok(TransactionInput { title, splits })
+    Ok(TransactionInput {
+        title,
+        splits,
+        allow_inactive_accounts,
+    })
 }
 
 fn too_large(index: usize, plan: &Plan, error: VoucherError) -> AppError {

@@ -30,6 +30,7 @@ import {
 } from "./editor-model";
 import type { TransactionRequest } from "./queries";
 import { SaveDraftAsTemplate } from "@/features/templates/SaveDraftAsTemplate";
+import { inactiveAccountNames, inactiveConfirmText, onlyInactiveAccounts } from "./inactive-guard";
 import { RECONCILED_CONFIRM, touchesReconciled } from "./reconciled-guard";
 import { SplitRowFields } from "./SplitRowFields";
 
@@ -70,7 +71,9 @@ export function TransactionEditor(props: TransactionEditorProps) {
   });
 
   const mutation = useMutation({
-    mutationFn: () => save(toRequest(state)),
+    // `allowInactive` resends after the person accepted archived accounts.
+    mutationFn: (allowInactive: boolean) =>
+      save({ ...toRequest(state), ...(allowInactive ? { allow_inactive_accounts: true } : {}) }),
     onMutate: () => setErrors(NO_ERRORS),
     onSuccess: async () => {
       await Promise.all([
@@ -86,7 +89,14 @@ export function TransactionEditor(props: TransactionEditorProps) {
       ]);
       onSaved();
     },
-    onError: (error) => {
+    onError: (error, allowInactive) => {
+      if (!allowInactive && error instanceof ApiError && onlyInactiveAccounts(error.details)) {
+        const names = inactiveAccountNames(state, accounts.data ?? []);
+        if (window.confirm(inactiveConfirmText(names))) {
+          mutation.mutate(true);
+          return;
+        }
+      }
       if (error instanceof ApiError && error.details.length > 0) {
         setErrors(mapServerErrors(error.details));
       } else {
@@ -128,7 +138,7 @@ export function TransactionEditor(props: TransactionEditorProps) {
         if (reconciled && touchesReconciled(initial, state, reconciled)) {
           if (!window.confirm(RECONCILED_CONFIRM)) return;
         }
-        mutation.mutate();
+        mutation.mutate(false);
       }}
     >
       {props.reconciledIds && props.reconciledIds.size > 0 ? (

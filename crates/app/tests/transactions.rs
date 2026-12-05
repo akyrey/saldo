@@ -296,6 +296,7 @@ async fn replace_swaps_the_splits_and_appends_updated() {
             split(2, &checking, &fuel, "60"),
             split(2, &checking, &food, "7"),
         ],
+        allow_inactive_accounts: false,
     };
     let view = test
         .app

@@ -221,6 +221,7 @@ impl ReconciliationService {
         let input = TransactionInput {
             title: Some("Reconciliation".to_string()),
             splits: vec![split],
+            allow_inactive_accounts: false,
         };
         self.transactions
             .write_create_in(conn, ctx, origin, input)

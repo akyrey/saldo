@@ -164,6 +164,7 @@ impl CreditCardService {
                 let input = TransactionInput {
                     title: None,
                     splits: vec![settlement_split(card, cycle, t)?],
+                    allow_inactive_accounts: false,
                 };
                 let view = self
                     .transactions

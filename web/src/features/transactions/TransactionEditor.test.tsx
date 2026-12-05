@@ -9,7 +9,7 @@ import { billsQuery, type Bill } from "@/features/bills/queries";
 import { budgetsQuery } from "@/features/budgets/queries";
 import { categoriesQuery } from "@/features/categories/queries";
 import { tagsQuery } from "@/features/tags/queries";
-import { emptySplit } from "./editor-model";
+import { emptySplit, type EditorState } from "./editor-model";
 import { descriptionSearchQuery, type TransactionRequest } from "./queries";
 import { fakeApi, ME, split } from "@/test/fake-api";
 import { meQuery } from "@/features/auth/queries";
@@ -61,7 +61,10 @@ const ACCOUNTS = [
   { ...account("old", "Old", "asset"), active: false },
 ];
 
-function renderEditor(save: (body: TransactionRequest) => Promise<unknown>) {
+function renderEditor(
+  save: (body: TransactionRequest) => Promise<unknown>,
+  initial: EditorState = { title: "", splits: [emptySplit("2026-11-07")] },
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   queryClient.setQueryData(accountsQuery().queryKey, ACCOUNTS);
   queryClient.setQueryData(categoriesQuery.queryKey, []);
@@ -112,7 +115,7 @@ function renderEditor(save: (body: TransactionRequest) => Promise<unknown>) {
   render(
     <QueryClientProvider client={queryClient}>
       <TransactionEditor
-        initial={{ title: "", splits: [emptySplit("2026-11-07")] }}
+        initial={initial}
         submitLabel="Create transaction"
         save={save}
         onSaved={onSaved}
@@ -264,6 +267,55 @@ describe("TransactionEditor", () => {
     expect(within(row(1)).getByLabelText(/^Amount/)).not.toHaveAttribute("aria-invalid");
     expect(within(row(1)).getByText("bad pair")).toBeInTheDocument();
     expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  describe("on an archived account", () => {
+    const onOldAccount: EditorState = {
+      title: "",
+      splits: [
+        {
+          ...emptySplit("2026-11-07"),
+          description: "Old shop",
+          source_id: "old",
+          destination_id: "food",
+          amount: "5",
+        },
+      ],
+    };
+    const inactive = new ApiError(422, "validation_failed", "invalid", [
+      { field: "splits[0]", code: "account_inactive", message: "split 0: account is inactive" },
+    ]);
+
+    it("asks, then saves anyway when the person agrees", async () => {
+      const confirm = vi.fn(() => true);
+      vi.stubGlobal("confirm", confirm);
+      const save = vi
+        .fn<(body: TransactionRequest) => Promise<unknown>>()
+        .mockRejectedValueOnce(inactive)
+        .mockResolvedValueOnce({});
+      const { onSaved } = renderEditor(save, onOldAccount);
+
+      await userEvent.setup().click(screen.getByRole("button", { name: "Create transaction" }));
+
+      await vi.waitFor(() => expect(onSaved).toHaveBeenCalled());
+      expect(confirm).toHaveBeenCalledWith(
+        "This transaction uses an archived account: Old. Save anyway?",
+      );
+      expect(save.mock.calls[0]?.[0].allow_inactive_accounts).toBeUndefined();
+      expect(save.mock.calls[1]?.[0].allow_inactive_accounts).toBe(true);
+    });
+
+    it("keeps the error when the person declines", async () => {
+      vi.stubGlobal("confirm", () => false);
+      const save = vi.fn(() => Promise.reject(inactive));
+      const { onSaved } = renderEditor(save, onOldAccount);
+
+      await userEvent.setup().click(screen.getByRole("button", { name: "Create transaction" }));
+
+      expect(await screen.findByText("split 0: account is inactive")).toBeInTheDocument();
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(onSaved).not.toHaveBeenCalled();
+    });
   });
 
   it("shows a general message when the request fails without details", async () => {

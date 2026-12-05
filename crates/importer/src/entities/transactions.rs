@@ -309,7 +309,11 @@ fn to_input(
         .map(str::trim)
         .filter(|t| !t.is_empty())
         .map(str::to_string);
-    Ok(TransactionInput { title, splits })
+    Ok(TransactionInput {
+        title,
+        splits,
+        allow_inactive_accounts: false,
+    })
 }
 
 fn to_split(

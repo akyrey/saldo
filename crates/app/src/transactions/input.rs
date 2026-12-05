@@ -42,5 +42,6 @@ pub fn input_from_view(view: &TransactionGroupView) -> Result<TransactionInput, 
     Ok(TransactionInput {
         title: view.title.clone(),
         splits,
+        allow_inactive_accounts: false,
     })
 }

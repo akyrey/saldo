@@ -306,5 +306,6 @@ async fn group_input(
     Ok(TransactionInput {
         title: Some(row.title.clone()),
         splits,
+        allow_inactive_accounts: false,
     })
 }

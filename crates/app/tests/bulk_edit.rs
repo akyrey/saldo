@@ -308,11 +308,12 @@ async fn one_failing_group_rolls_back_every_change() {
 }
 
 #[tokio::test]
-async fn a_ledger_rule_failure_names_the_group() {
+async fn groups_on_archived_accounts_are_still_changed() {
     let (test, setup) = with_household().await;
     let ctx = setup.ctx;
     let seed = seed(&test, &ctx).await;
-    // Archiving the expense account makes the withdrawal uneditable (rule 8).
+    // A bulk edit never changes accounts, so rule 8 (active accounts) does
+    // not stop it from fixing old groups on an archived account.
     let food_id = seed.groups[0].splits[0].destination_account_id.clone();
     test.app
         .accounts
@@ -343,9 +344,13 @@ async fn a_ledger_rule_failure_names_the_group() {
                 ..BulkUpdate::default()
             },
         )
-        .await;
+        .await
+        .unwrap();
 
-    assert_eq!(invalid_field(result), "group_ids[2]");
+    assert_eq!(result.updated.len(), 3);
+    let category = seed.category.to_string();
+    let withdrawal = reload(&test, &ctx, &seed.groups[0].id).await;
+    assert_eq!(withdrawal.splits[0].category_id, Some(category));
 }
 
 #[tokio::test]
