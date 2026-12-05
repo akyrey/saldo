@@ -4,6 +4,13 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-05
+
+### Added
+
+- Categories can be merged: "Merge into…" on the categories page moves every transaction, recurring transaction, template, rule and saved view of one category to another, then deletes it. The category you keep takes the other's notes and colour if it has none.
+- The MCP server can make changes as well as answer questions: create, rename, delete and merge categories and tags, and set the category, budget or tags of up to 200 transactions at once. AI assistants such as claude.ai ask for your approval before each change by default. Transactions still cannot be created or deleted through MCP.
+
 ## [0.19.0] - 2026-12-05
 
 ### Added
