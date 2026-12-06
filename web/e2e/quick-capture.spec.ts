@@ -95,7 +95,11 @@ test("an MCP client connects with OAuth after the member allows it", async ({ pa
     headers: { Authorization: `Bearer ${access}` },
     data: { jsonrpc: "2.0", id: 1, method: "tools/list" },
   });
-  expect(((await tools.json()) as { result: { tools: unknown[] } }).result.tools).toHaveLength(14);
+  // The token reaches the tools. The exact list is checked by the server's unit tests.
+  const listed = (await tools.json()) as { result: { tools: { name: string }[] } };
+  expect(listed.result.tools.map((tool) => tool.name)).toEqual(
+    expect.arrayContaining(["household_info", "update_transactions"]),
+  );
 
   await page.goto(`${origin}/settings/sessions`);
   await expect(page.getByTestId("grant")).toContainText("Claude");
