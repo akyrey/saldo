@@ -16,8 +16,10 @@ const LEDGER_MARGIN_DAYS: u64 = 10;
 
 /// A split of a group that touches the account in the date range, unless it
 /// is already linked to a line of *this* account's statements (a transfer
-/// linked from the other account's statement is still a candidate). Checking
-/// an import again keeps the splits its own lines are linked to.
+/// linked from the other account's statement is still a candidate). Only
+/// the first split of a group is recorded as the link, so when the line's
+/// amount is not that split's, the line stands for the whole group and the
+/// other splits are left out too. Checking an import again keeps the splits its own lines are linked to.
 #[derive(Debug, Clone)]
 pub(super) struct LedgerRow {
     pub id: String,
@@ -88,11 +90,18 @@ async fn ledger(
                WHERE household_id = ?1 AND date BETWEEN ?3 AND ?4
                  AND (source_account_id = ?2 OR destination_account_id = ?2))
            AND NOT EXISTS (
-               SELECT 1 FROM external_refs r
-               WHERE r.household_id = ?1 AND r.source = 'bank-statement'
-                 AND r.entity_type = 'split' AND r.local_id = s.id
+               SELECT 1 FROM splits linked
+               JOIN external_refs r ON r.entity_type = 'split' AND r.local_id = linked.id
+               WHERE linked.household_id = ?1 AND linked.group_id = s.group_id
+                 AND r.household_id = ?1 AND r.source = 'bank-statement'
                  AND substr(r.external_id, 1, length(?2) + 1) = ?2 || ':'
-                 AND r.external_id NOT IN (SELECT value FROM json_each(?5)))
+                 AND r.external_id NOT IN (SELECT value FROM json_each(?5))
+                 AND (linked.id = s.id OR EXISTS (
+                     SELECT 1 FROM statement_lines l
+                     JOIN statement_imports i ON i.id = l.import_id
+                     WHERE l.ref_key = r.external_id
+                       AND i.household_id = ?1 AND i.status = 'committed'
+                       AND abs(l.amount_minor) <> linked.amount_minor)))
          ORDER BY s.date, s.group_id, s.position",
         household_id,
         account_id,

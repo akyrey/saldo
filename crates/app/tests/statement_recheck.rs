@@ -256,3 +256,27 @@ async fn a_discarded_or_foreign_import_is_refused() {
         Err(AppError::Conflict(_))
     ));
 }
+
+#[tokio::test]
+async fn an_overlapping_file_does_not_question_the_other_splits_of_an_imported_line() {
+    let f = fixture().await;
+    spend(&f, 10, &["4.00", "5.00"]).await;
+    let first = upload(&f, ONE_LINE).await;
+    commit(&f, &first).await;
+    // The same days without the 9.00 line, and a 5.00 one that is not a part of it.
+    let second = upload(&f, "09/11/2026;Other shop;-5,00\n12/11/2026;Bar;-2,00\n").await;
+    assert_eq!(second.lines[0].status, "new");
+    assert_eq!(second.import.summary["findings"], serde_json::json!([]));
+}
+
+#[tokio::test]
+async fn a_split_linked_on_its_own_leaves_the_rest_of_its_group_open() {
+    let f = fixture().await;
+    let both = spend(&f, 10, &["4.00", "5.00"]).await;
+    let first = upload(&f, "10/11/2026;Part one;-4,00\n").await;
+    assert_eq!(first.lines[0].split_id, Some(both.splits[0].id.clone()));
+    commit(&f, &first).await;
+    let second = upload(&f, "11/11/2026;Part two;-5,00\n").await;
+    assert_eq!(second.lines[0].status, "possible_match");
+    assert_eq!(second.lines[0].split_id, Some(both.splits[1].id.clone()));
+}
