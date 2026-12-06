@@ -8060,7 +8060,7 @@
         "tags": [
           "statements"
         ],
-        "summary": "Deletes a discarded import and its lines (409 for any other status).",
+        "summary": "Deletes a discarded or reverted import and its lines (409 for any other status).",
         "operationId": "delete_import",
         "parameters": [
           {

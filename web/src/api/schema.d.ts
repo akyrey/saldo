@@ -1813,7 +1813,7 @@ export interface paths {
     get: operations["get_import"];
     put?: never;
     post?: never;
-    /** Deletes a discarded import and its lines (409 for any other status). */
+    /** Deletes a discarded or reverted import and its lines (409 for any other status). */
     delete: operations["delete_import"];
     options?: never;
     head?: never;

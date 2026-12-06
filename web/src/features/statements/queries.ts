@@ -113,7 +113,12 @@ export async function importAction(id: string, action: ImportAction): Promise<vo
   else await call(api.POST("/api/v1/statement-imports/{id}/revert", params));
 }
 
-/** Deletes a discarded import for good. */
+/** Whether an import is over and can be deleted: nothing depends on it. */
+export function isDeletable(status: string): boolean {
+  return status === "discarded" || status === "reverted";
+}
+
+/** Deletes a discarded or reverted import for good. */
 export async function deleteImport(id: string): Promise<void> {
   await call(api.DELETE("/api/v1/statement-imports/{id}", { params: { path: { id } } }));
 }

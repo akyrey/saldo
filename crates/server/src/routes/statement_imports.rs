@@ -122,7 +122,7 @@ pub async fn get_import(
     )))
 }
 
-/// Deletes a discarded import and its lines (409 for any other status).
+/// Deletes a discarded or reverted import and its lines (409 for any other status).
 #[utoipa::path(delete, path = "/statement-imports/{id}", tag = "statements", params(("id" = Uuid, Path)),
     responses((status = 204), (status = 404, body = ErrorEnvelope), (status = 409, body = ErrorEnvelope)),
     security(("bearer" = []), ("cookie" = [])))]

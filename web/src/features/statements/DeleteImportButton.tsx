@@ -5,7 +5,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { deleteImport } from "./queries";
 
-/** Deletes a discarded import, after a second click to confirm. */
+/** Deletes a discarded or reverted import, after a second click to confirm. */
 export function DeleteImportButton({
   importId,
   filename,

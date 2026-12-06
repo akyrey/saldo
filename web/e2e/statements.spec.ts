@@ -113,4 +113,19 @@ test("an Amazon export names a bank charge, which is split by item", async ({ pa
     ["Moka pot", "14.00"],
     ["Filter", "5.00"],
   ]);
+
+  // Both splits belong to the one line, so there is nothing to check.
+  const checked = page.waitForResponse((r) => r.url().endsWith("/recheck"));
+  await page.getByRole("button", { name: "Check again" }).click();
+  expect((await checked).status()).toBe(200);
+  await expect(page.getByText("Nothing to check.")).toBeVisible();
+
+  // Reverted, the import can be deleted for good.
+  await page.getByRole("button", { name: "Revert import" }).click();
+  await page.getByRole("button", { name: "Really revert?" }).click();
+  await page.getByRole("button", { name: "Delete amazon.csv" }).click();
+  await page.getByRole("button", { name: "Really delete? amazon.csv" }).click();
+  await expect(page).toHaveURL(new RegExp(`/accounts/${accountId}$`));
+  await expect(page.getByRole("link", { name: "Import statement" })).toBeVisible();
+  await expect(page.getByText("amazon.csv")).toHaveCount(0);
 });

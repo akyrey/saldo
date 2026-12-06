@@ -328,8 +328,8 @@ impl StatementService {
         Ok(view)
     }
 
-    /// Removes a discarded import and its lines for good (409 for any other
-    /// status), appending `statement_import.deleted`.
+    /// Removes a discarded or reverted import and its lines for good (409
+    /// for any other status), appending `statement_import.deleted`.
     pub async fn delete(
         &self,
         ctx: &HouseholdCtx,
@@ -339,9 +339,9 @@ impl StatementService {
         let mut tx = crate::db::begin(&self.pool).await?;
         let household_id = ctx.household_id.to_string();
         let row = import_repo::find(&mut tx, &household_id, id).await?;
-        if row.status != "discarded" {
+        if !matches!(row.status.as_str(), "discarded" | "reverted") {
             return Err(AppError::Conflict(format!(
-                "the import is {}; only discarded imports can be deleted",
+                "the import is {}; only discarded and reverted imports can be deleted",
                 row.status
             )));
         }

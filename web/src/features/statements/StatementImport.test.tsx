@@ -301,9 +301,11 @@ describe("statement import", () => {
   });
 
   it.each([
-    ["its own page", "/statement-imports/i1"],
-    ["the account page", "/accounts/a1"],
-  ])("deletes a discarded import from %s after asking", async (_, path) => {
+    ["discarded", "/statement-imports/i1"],
+    ["discarded", "/accounts/a1"],
+    ["reverted", "/statement-imports/i1"],
+    ["reverted", "/accounts/a1"],
+  ])("deletes a %s import from %s after asking", async (status, path) => {
     let deleted = false;
     const seen = fakeApi({
       "GET /api/v1/auth/me": ME,
@@ -315,8 +317,8 @@ describe("statement import", () => {
       "GET /api/v1/categories": list([]),
       "GET /api/v1/transactions": list([]),
       "GET /api/v1/accounts/a1/reconciliations": list([]),
-      "GET /api/v1/statement-imports": () => list(deleted ? [] : [detail("discarded").import]),
-      "GET /api/v1/statement-imports/i1": { data: detail("discarded") },
+      "GET /api/v1/statement-imports": () => list(deleted ? [] : [detail(status).import]),
+      "GET /api/v1/statement-imports/i1": { data: detail(status) },
       "DELETE /api/v1/statement-imports/i1": () => {
         deleted = true;
         return new Response(null, { status: 204 });

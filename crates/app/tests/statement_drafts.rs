@@ -552,7 +552,7 @@ async fn the_filename_is_kept_as_a_plain_basename() {
 }
 
 #[tokio::test]
-async fn only_a_discarded_import_can_be_deleted() {
+async fn only_a_discarded_or_reverted_import_can_be_deleted() {
     let f = fixture().await;
     let statements = &f.test.app.statements;
     let detail = upload(&f, "10/11/2026;Bakery;-9,00;;;\n").await.unwrap();
@@ -582,5 +582,11 @@ async fn only_a_discarded_import_can_be_deleted() {
     assert!(matches!(
         statements.delete(&f.ctx, Origin::Api, id).await,
         Err(AppError::Conflict(_))
+    ));
+    statements.revert(&f.ctx, Origin::Api, id).await.unwrap();
+    statements.delete(&f.ctx, Origin::Api, id).await.unwrap();
+    assert!(matches!(
+        statements.get(&f.ctx, id).await,
+        Err(AppError::NotFound)
     ));
 }

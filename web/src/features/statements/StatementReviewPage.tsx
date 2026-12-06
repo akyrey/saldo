@@ -14,6 +14,7 @@ import {
   type ImportAction,
   importAction,
   importQuery,
+  isDeletable,
   type LinePatch,
   updateLine,
 } from "./queries";
@@ -144,7 +145,7 @@ export function StatementReviewPage() {
             </Link>
           </Button>
         ) : null}
-        {view.status === "discarded" ? (
+        {isDeletable(view.status) ? (
           <DeleteImportButton
             importId={importId}
             filename={view.filename}

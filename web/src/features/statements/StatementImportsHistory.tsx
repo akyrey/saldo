@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Badge } from "@/components/ui/badge";
 import { DeleteImportButton } from "./DeleteImportButton";
-import { accountImportsQuery } from "./queries";
+import { accountImportsQuery, isDeletable } from "./queries";
 
 /** The account's latest statement imports, each linking to its review. */
 export function StatementImportsHistory({ accountId }: { accountId: string }) {
@@ -23,7 +23,7 @@ export function StatementImportsHistory({ accountId }: { accountId: string }) {
               {item.filename} · {item.created_at.slice(0, 10)}
             </Link>
             <Badge>{item.status}</Badge>
-            {item.status === "discarded" ? (
+            {isDeletable(item.status) ? (
               <DeleteImportButton importId={item.id} filename={item.filename} />
             ) : null}
           </li>
