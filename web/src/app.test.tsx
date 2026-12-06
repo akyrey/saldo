@@ -410,6 +410,7 @@ describe("categories and tags", () => {
   });
 
   it("adds, renames and deletes a tag", async () => {
+    vi.stubGlobal("confirm", () => true);
     let tags = [{ id: "t1", name: "weekend", created_at: "", updated_at: "" }];
     const seen = loggedIn({
       "GET /api/v1/tags": () => list(tags),

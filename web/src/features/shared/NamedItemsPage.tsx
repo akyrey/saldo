@@ -8,6 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { filterByName } from "./named-items";
 
 export interface NamedItem {
   id: string;
@@ -22,12 +23,16 @@ export interface NamedItemsConfig<T extends NamedItem> {
   create: (name: string) => Promise<unknown>;
   rename: (id: string, name: string) => Promise<unknown>;
   remove: (id: string) => Promise<unknown>;
+  /** The question asked before deleting `item`; it should say what the delete does. */
+  confirmDelete: (item: T) => string;
   /** Shown before each item's name, for example a category's colour. */
   decorate?: (item: T) => ReactNode;
   /** Folds the item `sourceId` into `intoId`; offers "Merge into…" when set. */
   merge?: (sourceId: string, intoId: string) => Promise<unknown>;
   /** Extra links or buttons in the page header. */
   actions?: ReactNode;
+  /** A link shown on each row, for example to the item's transactions. */
+  link?: (item: T) => ReactNode;
 }
 
 interface MergeFormProps<T extends NamedItem> {
@@ -76,6 +81,7 @@ function ItemRow<T extends NamedItem>(props: {
   onRemove: () => void;
   busy: boolean;
   decoration?: ReactNode;
+  link?: ReactNode;
   /** The items this one can be merged into; omitted when merging is off. */
   mergeTargets?: readonly T[];
   onMerge: (intoId: string) => void;
@@ -134,6 +140,7 @@ function ItemRow<T extends NamedItem>(props: {
         {props.item.name}
       </span>
       <div className="flex gap-1">
+        {props.link}
         <Button
           size="icon"
           variant="ghost"
@@ -172,6 +179,8 @@ export function NamedItemsPage<T extends NamedItem>({ config }: { config: NamedI
   const queryClient = useQueryClient();
   const items = useQuery(config.query);
   const [name, setName] = useState("");
+  const [search, setSearch] = useState("");
+  const shown = items.data ? filterByName(items.data, search) : undefined;
   const onSuccess = () => queryClient.invalidateQueries({ queryKey: config.query.queryKey });
   const create = useMutation({
     mutationFn: () => config.create(name.trim()),
@@ -215,20 +224,34 @@ export function NamedItemsPage<T extends NamedItem>({ config }: { config: NamedI
         </Button>
       </form>
       {error ? <Alert className="mb-4">{errorMessage(error)}</Alert> : null}
+      <Input
+        type="search"
+        aria-label={`Search ${config.title.toLowerCase()}`}
+        placeholder={`Search ${config.title.toLowerCase()}`}
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        className="mb-2"
+      />
       <QueryState isPending={items.isPending} error={items.error} />
       {items.data?.length === 0 ? <p className="text-sm text-muted-foreground">None yet.</p> : null}
+      {items.data?.length !== 0 && shown?.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No {config.title.toLowerCase()} match.</p>
+      ) : null}
       <div className="divide-y">
-        {items.data?.map((item) => (
+        {shown?.map((item) => (
           <ItemRow
             key={item.id}
             item={item}
             singular={config.singular}
             busy={remove.isPending || merge.isPending}
             decoration={config.decorate?.(item)}
+            link={config.link?.(item)}
             mergeTargets={config.merge ? items.data?.filter((i) => i.id !== item.id) : undefined}
             onMerge={(intoId) => merge.mutate({ sourceId: item.id, intoId })}
             onRename={(newName) => rename.mutate({ id: item.id, name: newName })}
-            onRemove={() => remove.mutate(item.id)}
+            onRemove={() => {
+              if (window.confirm(config.confirmDelete(item))) remove.mutate(item.id);
+            }}
           />
         ))}
       </div>

@@ -1,4 +1,4 @@
-// Merging categories: "Merge into…" on the categories page.
+// The categories page: "Merge into…" and deleting.
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -43,5 +43,54 @@ describe("merge into", () => {
     const body: unknown = await seen.find((r) => r.method === "POST")?.json();
     expect(body).toEqual({ into: "c2", sources: ["c1"] });
     await waitFor(() => expect(screen.queryByText("Supermarket")).not.toBeInTheDocument());
+  });
+});
+
+describe("delete", () => {
+  it("asks first, then deletes the category once confirmed", async () => {
+    const confirm = vi.fn(() => true);
+    vi.stubGlobal("confirm", confirm);
+    const seen = fakeApi({
+      "GET /api/v1/auth/me": ME,
+      "GET /api/v1/household/members": MEMBERS,
+      "GET /api/v1/currencies": CURRENCIES,
+      ...accountRoutes([], []),
+      "GET /api/v1/categories": list([category("c1", "Groceries")]),
+      "DELETE /api/v1/categories/c1": () => new Response(null, { status: 204 }),
+    });
+    renderApp("/categories");
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Delete Groceries" }));
+
+    expect(confirm).toHaveBeenCalledWith(
+      "Delete the category Groceries? Its transactions are left without a category.",
+    );
+    await waitFor(() => expect(seen.some((r) => r.method === "DELETE")).toBe(true));
+  });
+});
+
+describe("transactions link", () => {
+  it("opens the transactions filtered by the category", async () => {
+    const id = "33333333-3333-4333-8333-333333333333";
+    const seen = fakeApi({
+      "GET /api/v1/auth/me": ME,
+      "GET /api/v1/household/members": MEMBERS,
+      "GET /api/v1/currencies": CURRENCIES,
+      ...accountRoutes([], []),
+      "GET /api/v1/categories": list([category(id, "Groceries")]),
+    });
+    renderApp("/categories");
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("link", { name: "Transactions in Groceries" }));
+
+    await waitFor(() =>
+      expect(
+        seen.some(
+          (r) => r.url.includes("/api/v1/transactions") && r.url.includes(`category_id=${id}`),
+        ),
+      ).toBe(true),
+    );
   });
 });
