@@ -14,6 +14,7 @@ mod preview;
 mod profile_repo;
 mod profiles;
 mod recheck;
+mod reference;
 mod review;
 mod source_lookup;
 mod summary;

@@ -3800,6 +3800,13 @@ export interface components {
         reason?: string | null;
         /** @description The line's identity across imports. */
         ref_key: string;
+        /** @description That split's description. */
+        reference_description?: string | null;
+        /**
+         * @description The existing split a `create` line is made like: it keeps its own
+         *     date and amount, and takes the split's details.
+         */
+        reference_split_id?: string | null;
         /**
          * Format: int64
          * @description The row in the file, counting from 1.
@@ -5034,6 +5041,13 @@ export interface components {
        * @description Null creates an expense or revenue account named after the line.
        */
       counterparty_account_id?: string | null;
+      /**
+       * Format: uuid
+       * @description Create the line like this existing split: it keeps its own date and
+       *     amount, and takes the split's counterparty, description, category,
+       *     budget, bill and tags. Turns `use_proposal` off.
+       */
+      reference_split_id?: string | null;
       /** @description Book an Amazon charge as one split per item. */
       split_by_item?: boolean | null;
       /**
@@ -5077,6 +5091,13 @@ export interface components {
       reason?: string | null;
       /** @description The line's identity across imports. */
       ref_key: string;
+      /** @description That split's description. */
+      reference_description?: string | null;
+      /**
+       * @description The existing split a `create` line is made like: it keeps its own
+       *     date and amount, and takes the split's details.
+       */
+      reference_split_id?: string | null;
       /**
        * Format: int64
        * @description The row in the file, counting from 1.

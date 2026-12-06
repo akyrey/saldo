@@ -8,12 +8,14 @@ use serde_json::json;
 use sqlx::SqliteConnection;
 
 use super::StatementService;
+use super::account_type;
 use super::booking::{
     by_item, moves_of, part_accounts, proposal_of, split_input, statement_meta, still_unbooked,
 };
 use super::classify::money_out;
 use super::import_repo::{self, ImportRow, LineRow};
 use super::match_repo;
+use super::reference;
 use super::review::draft;
 use super::views::{ImportDetail, ImportView, detail_of, import_view};
 use crate::accounts::NewAccount;
@@ -201,6 +203,18 @@ impl StatementService {
         let counterparty = self
             .counterparty(conn, ctx, origin, &booked, currency, money_out)
             .await?;
+        let household_id = ctx.household_id.to_string();
+        // The transaction this line is created like. A kept proposal still
+        // names the purchase.
+        let like = match &line.reference_split_id {
+            Some(id) => reference::find(conn, &household_id, id)
+                .await?
+                .map(|found| (id.clone(), found)),
+            None => None,
+        };
+        if let (Some((_, found)), None) = (&like, &proposal) {
+            booked.description = found.description.clone();
+        }
         let moves = by_item(&booked, proposal.as_ref(), moves, currency);
         let notes = notes
             .iter()
@@ -230,6 +244,16 @@ impl StatementService {
                 )
             })
             .collect::<Result<Vec<_>, _>>()?;
+        let splits = match &like {
+            Some((id, found)) => {
+                let is_withdrawal = account_type(conn, &household_id, &counterparty)
+                    .await?
+                    .as_deref()
+                    == Some("expense");
+                reference::apply(conn, id, found, is_withdrawal, splits).await?
+            }
+            None => splits,
+        };
         let title = (splits.len() > 1).then(|| booked.description.clone());
         let view = self
             .transactions

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE statement_lines\n         SET action = ?, split_id = ?, created_group_id = ?, counterparty_account_id = ?, category_id = ?,\n             use_proposal = ?, split_by_item = ?, reference_split_id = ?\n         WHERE import_id = ? AND position = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 10
+    },
+    "nullable": []
+  },
+  "hash": "ba57bf94baff714405514ae1f4f1e9f9d1b78c1346f22abf634d3c254a17b5d3"
+}

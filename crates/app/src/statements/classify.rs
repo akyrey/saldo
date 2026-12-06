@@ -161,6 +161,8 @@ fn base_row(
             .transpose()?,
         use_proposal: true,
         split_by_item: false,
+        reference_split_id: None,
+        reference_description: None,
     })
 }
 

@@ -52,6 +52,10 @@ pub(super) struct LineRow {
     pub proposal: Option<String>,
     pub use_proposal: bool,
     pub split_by_item: bool,
+    /// The existing split a create is made like, if any.
+    pub reference_split_id: Option<String>,
+    /// That split's current description (joined, not stored).
+    pub reference_description: Option<String>,
 }
 
 pub(super) async fn insert(
@@ -189,12 +193,15 @@ pub(super) async fn lines(
 ) -> Result<Vec<LineRow>, AppError> {
     Ok(sqlx::query_as!(
         LineRow,
-        r#"SELECT position, row_number, accounting_date, value_date, booked_date, amount_minor,
-                currency_code, description, category, counterparty_name, counterparty_iban,
-                external_id, ref_key, notes, parts, status, action, reason, split_id,
-                created_group_id, counterparty_account_id, category_id, proposal,
-                use_proposal AS "use_proposal: bool", split_by_item AS "split_by_item: bool"
-         FROM statement_lines WHERE import_id = ? ORDER BY position"#,
+        r#"SELECT l.position, l.row_number, l.accounting_date, l.value_date, l.booked_date,
+                l.amount_minor, l.currency_code, l.description, l.category, l.counterparty_name,
+                l.counterparty_iban, l.external_id, l.ref_key, l.notes, l.parts, l.status,
+                l.action, l.reason, l.split_id, l.created_group_id, l.counterparty_account_id,
+                l.category_id, l.proposal, l.use_proposal AS "use_proposal: bool",
+                l.split_by_item AS "split_by_item: bool", l.reference_split_id,
+                r.description AS "reference_description?"
+         FROM statement_lines l LEFT JOIN splits r ON r.id = l.reference_split_id
+         WHERE l.import_id = ? ORDER BY l.position"#,
         import_id
     )
     .fetch_all(&mut *conn)
@@ -210,7 +217,7 @@ pub(super) async fn update_line(
     sqlx::query!(
         "UPDATE statement_lines
          SET action = ?, split_id = ?, created_group_id = ?, counterparty_account_id = ?, category_id = ?,
-             use_proposal = ?, split_by_item = ?
+             use_proposal = ?, split_by_item = ?, reference_split_id = ?
          WHERE import_id = ? AND position = ?",
         line.action,
         line.split_id,
@@ -219,6 +226,7 @@ pub(super) async fn update_line(
         line.category_id,
         line.use_proposal,
         line.split_by_item,
+        line.reference_split_id,
         import_id,
         line.position,
     )

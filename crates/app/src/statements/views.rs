@@ -91,6 +91,11 @@ pub struct LineView {
     pub use_proposal: bool,
     /// Book an Amazon charge as one split per item.
     pub split_by_item: bool,
+    /// The existing split a `create` line is made like: it keeps its own
+    /// date and amount, and takes the split's details.
+    pub reference_split_id: Option<String>,
+    /// That split's description.
+    pub reference_description: Option<String>,
 }
 
 /// An import with its lines, in file order.
@@ -110,6 +115,7 @@ pub struct LineUpdate {
     pub category_id: Option<Option<String>>,
     pub use_proposal: Option<bool>,
     pub split_by_item: Option<bool>,
+    pub reference_split_id: Option<Option<String>>,
 }
 
 fn money(minor: i64, currency: &Currency) -> String {
@@ -178,6 +184,8 @@ pub(super) fn line_view(row: LineRow, currency: &Currency) -> Result<LineView, A
             .map_err(bad)?,
         use_proposal: row.use_proposal,
         split_by_item: row.split_by_item,
+        reference_split_id: row.reference_split_id,
+        reference_description: row.reference_description,
     })
 }
 

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT position, row_number, accounting_date, value_date, booked_date, amount_minor,\n                currency_code, description, category, counterparty_name, counterparty_iban,\n                external_id, ref_key, notes, parts, status, action, reason, split_id,\n                created_group_id, counterparty_account_id, category_id, proposal,\n                use_proposal AS \"use_proposal: bool\", split_by_item AS \"split_by_item: bool\"\n         FROM statement_lines WHERE import_id = ? ORDER BY position",
+  "query": "SELECT l.position, l.row_number, l.accounting_date, l.value_date, l.booked_date,\n                l.amount_minor, l.currency_code, l.description, l.category, l.counterparty_name,\n                l.counterparty_iban, l.external_id, l.ref_key, l.notes, l.parts, l.status,\n                l.action, l.reason, l.split_id, l.created_group_id, l.counterparty_account_id,\n                l.category_id, l.proposal, l.use_proposal AS \"use_proposal: bool\",\n                l.split_by_item AS \"split_by_item: bool\", l.reference_split_id,\n                r.description AS \"reference_description?\"\n         FROM statement_lines l LEFT JOIN splits r ON r.id = l.reference_split_id\n         WHERE l.import_id = ? ORDER BY l.position",
   "describe": {
     "columns": [
       {
@@ -277,6 +277,28 @@
             "name": "split_by_item"
           }
         }
+      },
+      {
+        "name": "reference_split_id",
+        "ordinal": 25,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "statement_lines",
+            "name": "reference_split_id"
+          }
+        }
+      },
+      {
+        "name": "reference_description?",
+        "ordinal": 26,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "splits",
+            "name": "description"
+          }
+        }
       }
     ],
     "parameters": {
@@ -307,8 +329,10 @@
       true,
       true,
       false,
-      false
+      false,
+      true,
+      true
     ]
   },
-  "hash": "56ecde121e04538c262dd7808bb502ec697f1973a746ce8a81a1e4dd399058a5"
+  "hash": "0ebc4fd3ff719308eb6693e78580eeef920a3ff27fa83538a6b1d7170d04add4"
 }

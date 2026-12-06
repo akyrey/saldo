@@ -15198,6 +15198,20 @@
                 "type": "string",
                 "description": "The line's identity across imports."
               },
+              "reference_description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "That split's description."
+              },
+              "reference_split_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The existing split a `create` line is made like: it keeps its own\ndate and amount, and takes the split's details."
+              },
               "row": {
                 "type": "integer",
                 "format": "int64",
@@ -19312,6 +19326,14 @@
             "format": "uuid",
             "description": "Null creates an expense or revenue account named after the line."
           },
+          "reference_split_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Create the line like this existing split: it keeps its own date and\namount, and takes the split's counterparty, description, category,\nbudget, bill and tags. Turns `use_proposal` off."
+          },
           "split_by_item": {
             "type": [
               "boolean",
@@ -19449,6 +19471,20 @@
           "ref_key": {
             "type": "string",
             "description": "The line's identity across imports."
+          },
+          "reference_description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "That split's description."
+          },
+          "reference_split_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The existing split a `create` line is made like: it keeps its own\ndate and amount, and takes the split's details."
           },
           "row": {
             "type": "integer",

@@ -6,6 +6,7 @@ use sqlx::SqliteConnection;
 use super::account_type;
 use super::import_repo::{self, ImportRow, LineRow};
 use super::parse::Format;
+use super::reference;
 use super::views::LineUpdate;
 use crate::currencies;
 use crate::error::AppError;
@@ -47,6 +48,11 @@ pub(super) async fn apply_update(
             return Err(AppError::invalid("split_id", "not a split of this account"));
         }
         line.split_id = split_id;
+    }
+    // Before the counterparty and proposal, which it changes: the same
+    // request may set them otherwise.
+    if let Some(split_id) = update.reference_split_id {
+        reference::choose(conn, household_id, account_id, line, split_id).await?;
     }
     if let Some(counterparty) = update.counterparty_account_id {
         if let Some(id) = &counterparty

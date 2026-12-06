@@ -159,6 +159,12 @@ pub struct LinePatch {
     pub use_proposal: Option<bool>,
     /// Book an Amazon charge as one split per item.
     pub split_by_item: Option<bool>,
+    /// Create the line like this existing split: it keeps its own date and
+    /// amount, and takes the split's counterparty, description, category,
+    /// budget, bill and tags. Turns `use_proposal` off.
+    #[serde(default, deserialize_with = "double_option")]
+    #[schema(value_type = Option<Uuid>)]
+    pub reference_split_id: Option<Option<Uuid>>,
 }
 
 fn text_of(value: Option<Option<Uuid>>) -> Option<Option<String>> {
@@ -183,6 +189,7 @@ pub async fn update_line(
         category_id: text_of(body.category_id),
         use_proposal: body.use_proposal,
         split_by_item: body.split_by_item,
+        reference_split_id: text_of(body.reference_split_id),
     };
     let view = state
         .app
