@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from "@ta
 import { Check, Merge, Pencil, Trash2, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { errorMessage } from "@/api/errors";
+import { confirmDialog } from "@/components/confirm-dialog";
 import { PageHeader } from "@/components/PageHeader";
 import { QueryState } from "@/components/QueryState";
 import { Alert } from "@/components/ui/alert";
@@ -249,8 +250,8 @@ export function NamedItemsPage<T extends NamedItem>({ config }: { config: NamedI
             mergeTargets={config.merge ? items.data?.filter((i) => i.id !== item.id) : undefined}
             onMerge={(intoId) => merge.mutate({ sourceId: item.id, intoId })}
             onRename={(newName) => rename.mutate({ id: item.id, name: newName })}
-            onRemove={() => {
-              if (window.confirm(config.confirmDelete(item))) remove.mutate(item.id);
+            onRemove={async () => {
+              if (await confirmDialog(config.confirmDelete(item), "Delete")) remove.mutate(item.id);
             }}
           />
         ))}

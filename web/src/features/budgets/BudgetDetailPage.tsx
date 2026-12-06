@@ -4,6 +4,7 @@ import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { api, call } from "@/api/client";
 import { errorMessage, fieldErrors } from "@/api/errors";
+import { confirmDialog } from "@/components/confirm-dialog";
 import { PageHeader } from "@/components/PageHeader";
 import { QueryState } from "@/components/QueryState";
 import { Alert } from "@/components/ui/alert";
@@ -75,8 +76,9 @@ function BudgetSettings({ budget }: { budget: Budget }) {
           type="button"
           variant="outline"
           disabled={remove.isPending}
-          onClick={() => {
-            if (window.confirm(`Delete ${budget.name}? Its transactions keep no budget.`)) {
+          onClick={async () => {
+            const question = `Delete ${budget.name}? Its transactions keep no budget.`;
+            if (await confirmDialog(question, "Delete")) {
               remove.mutate();
             }
           }}

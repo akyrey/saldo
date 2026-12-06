@@ -11,6 +11,7 @@ import {
   MEMBERS,
   split,
 } from "@/test/fake-api";
+import { answerConfirm } from "@/test/confirm";
 import { choose } from "@/test/combobox";
 import { renderApp } from "@/test/render-app";
 
@@ -80,8 +81,6 @@ describe("bulk edit on the transaction list", () => {
 
   it("selects the page and deletes after confirming", async () => {
     const { bodies } = api();
-    const confirm = vi.fn(() => true);
-    vi.stubGlobal("confirm", confirm);
     renderApp("/transactions");
     const user = userEvent.setup();
 
@@ -90,7 +89,7 @@ describe("bulk edit on the transaction list", () => {
     expect(screen.getByText("3 selected")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Delete" }));
 
-    expect(confirm).toHaveBeenCalledWith("Delete 3 transactions? This cannot be undone.");
+    await answerConfirm(true, "Delete 3 transactions? This cannot be undone.");
     await waitFor(() => expect(bodies).toEqual([{ group_ids: ["g1", "g2", "g3"] }]));
     expect(await screen.findByText("Deleted 3 transactions.")).toBeInTheDocument();
   });

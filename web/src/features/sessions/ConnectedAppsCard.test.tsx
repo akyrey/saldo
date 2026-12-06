@@ -1,6 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { answerConfirm } from "@/test/confirm";
 import { CURRENCIES, fakeApi, ME, MEMBERS } from "@/test/fake-api";
 import { renderApp } from "@/test/render-app";
 
@@ -29,12 +30,12 @@ describe("ConnectedAppsCard", () => {
         return new Response(null, { status: 204 });
       },
     });
-    vi.stubGlobal("confirm", () => true);
     renderApp("/settings/sessions");
     const user = userEvent.setup();
 
     expect(await screen.findByTestId("grant")).toHaveTextContent("Claude");
     await user.click(screen.getByRole("button", { name: "Disconnect" }));
+    await answerConfirm(true);
 
     expect(await screen.findByText("No apps connected.")).toBeInTheDocument();
     await waitFor(() =>

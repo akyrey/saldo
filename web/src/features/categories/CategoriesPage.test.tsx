@@ -2,6 +2,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { answerConfirm } from "@/test/confirm";
 import { accountRoutes, CURRENCIES, fakeApi, list, ME, MEMBERS } from "@/test/fake-api";
 import { renderApp } from "@/test/render-app";
 
@@ -48,8 +49,6 @@ describe("merge into", () => {
 
 describe("delete", () => {
   it("asks first, then deletes the category once confirmed", async () => {
-    const confirm = vi.fn(() => true);
-    vi.stubGlobal("confirm", confirm);
     const seen = fakeApi({
       "GET /api/v1/auth/me": ME,
       "GET /api/v1/household/members": MEMBERS,
@@ -63,7 +62,8 @@ describe("delete", () => {
 
     await user.click(await screen.findByRole("button", { name: "Delete Groceries" }));
 
-    expect(confirm).toHaveBeenCalledWith(
+    await answerConfirm(
+      true,
       "Delete the category Groceries? Its transactions are left without a category.",
     );
     await waitFor(() => expect(seen.some((r) => r.method === "DELETE")).toBe(true));

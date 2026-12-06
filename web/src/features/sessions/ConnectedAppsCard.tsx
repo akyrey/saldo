@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import { api, call } from "@/api/client";
 import { errorMessage } from "@/api/errors";
 import type { components } from "@/api/schema";
+import { confirmDialog } from "@/components/confirm-dialog";
 import { QueryState } from "@/components/QueryState";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -64,8 +65,9 @@ function GrantRow({ grant }: { grant: Grant }) {
         variant="outline"
         className="ml-auto"
         disabled={revoke.isPending}
-        onClick={() => {
-          if (window.confirm(`Disconnect ${grant.client_name}?`)) revoke.mutate();
+        onClick={async () => {
+          if (await confirmDialog(`Disconnect ${grant.client_name}?`, "Disconnect"))
+            revoke.mutate();
         }}
       >
         Disconnect

@@ -2,6 +2,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { answerConfirm } from "@/test/confirm";
 import { accountRoutes, CURRENCIES, fakeApi, list, ME, MEMBERS } from "@/test/fake-api";
 import { renderApp } from "@/test/render-app";
 
@@ -63,22 +64,20 @@ describe("tags page", () => {
   });
 
   it("asks before deleting a tag and keeps it when the owner cancels", async () => {
-    const confirm = vi.fn(() => false);
-    vi.stubGlobal("confirm", confirm);
     const seen = loggedIn();
     renderApp("/tags");
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole("button", { name: "Delete Holiday" }));
 
-    expect(confirm).toHaveBeenCalledWith(
+    await answerConfirm(
+      false,
       "Delete the tag Holiday? It is removed from every transaction that has it.",
     );
     expect(seen.some((r) => r.method === "DELETE")).toBe(false);
   });
 
   it("deletes the tag once the owner confirms", async () => {
-    vi.stubGlobal("confirm", () => true);
     const seen = loggedIn({
       [`DELETE /api/v1/tags/${T1}`]: () => new Response(null, { status: 204 }),
     });
@@ -86,6 +85,7 @@ describe("tags page", () => {
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole("button", { name: "Delete Holiday" }));
+    await answerConfirm(true);
 
     await waitFor(() =>
       expect(seen.some((r) => r.method === "DELETE" && r.url.endsWith(`/tags/${T1}`))).toBe(true),

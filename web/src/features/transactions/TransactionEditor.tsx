@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { ApiError, errorMessage } from "@/api/errors";
 import { sumAmounts, normalizeAmountInput } from "@/api/money";
+import { confirmDialog } from "@/components/confirm-dialog";
 import { Field } from "@/components/Field";
 import { QueryState } from "@/components/QueryState";
 import { Alert } from "@/components/ui/alert";
@@ -89,10 +90,10 @@ export function TransactionEditor(props: TransactionEditorProps) {
       ]);
       onSaved();
     },
-    onError: (error, allowInactive) => {
+    onError: async (error, allowInactive) => {
       if (!allowInactive && error instanceof ApiError && onlyInactiveAccounts(error.details)) {
         const names = inactiveAccountNames(state, accounts.data ?? []);
-        if (window.confirm(inactiveConfirmText(names))) {
+        if (await confirmDialog(inactiveConfirmText(names), "Save anyway")) {
           mutation.mutate(true);
           return;
         }
@@ -132,11 +133,11 @@ export function TransactionEditor(props: TransactionEditorProps) {
     <form
       className="flex flex-col gap-4"
       noValidate={false}
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault();
         const reconciled = props.reconciledIds;
         if (reconciled && touchesReconciled(initial, state, reconciled)) {
-          if (!window.confirm(RECONCILED_CONFIRM)) return;
+          if (!(await confirmDialog(RECONCILED_CONFIRM, "Save anyway"))) return;
         }
         mutation.mutate(false);
       }}

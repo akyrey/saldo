@@ -14,6 +14,13 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 Element.prototype.scrollIntoView ??= function scrollIntoView() {};
+// Nor does it open modal dialogs (the confirm dialog).
+HTMLDialogElement.prototype.showModal ??= function showModal() {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close ??= function close() {
+  this.open = false;
+};
 
 // Uploads in tests: Vitest's jsdom bridge turns a jsdom FormData into Node's
 // FormData, with each jsdom File as a Node Blob. From Node 26, Node's FormData

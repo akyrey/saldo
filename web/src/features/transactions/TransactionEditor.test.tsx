@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
+import { answerConfirm } from "@/test/confirm";
 import { choose } from "@/test/combobox";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -287,8 +288,6 @@ describe("TransactionEditor", () => {
     ]);
 
     it("asks, then saves anyway when the person agrees", async () => {
-      const confirm = vi.fn(() => true);
-      vi.stubGlobal("confirm", confirm);
       const save = vi
         .fn<(body: TransactionRequest) => Promise<unknown>>()
         .mockRejectedValueOnce(inactive)
@@ -296,21 +295,19 @@ describe("TransactionEditor", () => {
       const { onSaved } = renderEditor(save, onOldAccount);
 
       await userEvent.setup().click(screen.getByRole("button", { name: "Create transaction" }));
+      await answerConfirm(true, "This transaction uses an archived account: Old. Save anyway?");
 
       await vi.waitFor(() => expect(onSaved).toHaveBeenCalled());
-      expect(confirm).toHaveBeenCalledWith(
-        "This transaction uses an archived account: Old. Save anyway?",
-      );
       expect(save.mock.calls[0]?.[0].allow_inactive_accounts).toBeUndefined();
       expect(save.mock.calls[1]?.[0].allow_inactive_accounts).toBe(true);
     });
 
     it("keeps the error when the person declines", async () => {
-      vi.stubGlobal("confirm", () => false);
       const save = vi.fn(() => Promise.reject(inactive));
       const { onSaved } = renderEditor(save, onOldAccount);
 
       await userEvent.setup().click(screen.getByRole("button", { name: "Create transaction" }));
+      await answerConfirm(false);
 
       expect(await screen.findByText("split 0: account is inactive")).toBeInTheDocument();
       expect(save).toHaveBeenCalledTimes(1);

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { api, call } from "@/api/client";
 import { errorMessage } from "@/api/errors";
 import type { components } from "@/api/schema";
+import { confirmDialog } from "@/components/confirm-dialog";
 import { QueryState } from "@/components/QueryState";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -101,8 +102,9 @@ function TokenRow({ token }: { token: Token }) {
         variant="outline"
         className="ml-auto"
         disabled={revoke.isPending}
-        onClick={() => {
-          if (window.confirm(`Revoke the token ${token.name ?? ""}?`)) revoke.mutate();
+        onClick={async () => {
+          if (await confirmDialog(`Revoke the token ${token.name ?? ""}?`, "Revoke"))
+            revoke.mutate();
         }}
       >
         Revoke

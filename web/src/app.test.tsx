@@ -15,6 +15,7 @@ import {
   split,
 } from "@/test/fake-api";
 import { todayIso } from "@/lib/dates";
+import { answerConfirm } from "@/test/confirm";
 import { renderApp } from "@/test/render-app";
 
 afterEach(() => {
@@ -410,7 +411,6 @@ describe("categories and tags", () => {
   });
 
   it("adds, renames and deletes a tag", async () => {
-    vi.stubGlobal("confirm", () => true);
     let tags = [{ id: "t1", name: "weekend", created_at: "", updated_at: "" }];
     const seen = loggedIn({
       "GET /api/v1/tags": () => list(tags),
@@ -436,6 +436,7 @@ describe("categories and tags", () => {
     await user.type(input, "weekends");
     await user.click(screen.getByRole("button", { name: "Save" }));
     await user.click(screen.getByRole("button", { name: "Delete weekend" }));
+    await answerConfirm(true);
     await waitFor(() => expect(seen.some((r) => r.method === "DELETE")).toBe(true));
     const patch = seen.find((r) => r.method === "PATCH");
     expect(await patch?.json()).toEqual({ name: "weekends" });

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { errorMessage } from "@/api/errors";
+import { confirmDialog } from "@/components/confirm-dialog";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -95,8 +96,9 @@ export function WebhookCard({
             variant="ghost"
             className="text-destructive"
             disabled={busy}
-            onClick={() => {
-              if (window.confirm(`Delete the webhook ${webhook.name}?`)) remove.mutate();
+            onClick={async () => {
+              if (await confirmDialog(`Delete the webhook ${webhook.name}?`, "Delete"))
+                remove.mutate();
             }}
           >
             Delete

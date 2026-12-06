@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, call } from "@/api/client";
 import { errorMessage } from "@/api/errors";
+import { confirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Combobox, type ComboboxOption } from "@/components/Combobox";
 import type { Budget } from "@/features/budgets/queries";
@@ -150,8 +151,9 @@ export function BulkBar(props: BulkBarProps) {
         size="sm"
         variant="destructive"
         disabled={disabled}
-        onClick={() => {
-          if (window.confirm(`Delete ${count} transactions? This cannot be undone.`)) {
+        onClick={async () => {
+          const question = `Delete ${count} transactions? This cannot be undone.`;
+          if (await confirmDialog(question, "Delete")) {
             remove.mutate();
           }
         }}
