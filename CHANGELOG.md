@@ -4,6 +4,17 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-06
+
+### Added
+
+- The tags and categories pages have a search box that filters the list as you type.
+- Each tag and category has a button that opens the transactions list filtered by it.
+
+### Changed
+
+- Deleting a tag or a category asks for confirmation first, and says what happens to its transactions.
+
 ## [0.21.0] - 2026-12-06
 
 ### Changed
