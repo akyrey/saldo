@@ -328,6 +328,32 @@ impl StatementService {
         Ok(view)
     }
 
+    /// Removes a discarded import and its lines for good (409 for any other
+    /// status), appending `statement_import.deleted`.
+    pub async fn delete(
+        &self,
+        ctx: &HouseholdCtx,
+        origin: Origin,
+        id: &str,
+    ) -> Result<(), AppError> {
+        let mut tx = crate::db::begin(&self.pool).await?;
+        let household_id = ctx.household_id.to_string();
+        let row = import_repo::find(&mut tx, &household_id, id).await?;
+        if row.status != "discarded" {
+            return Err(AppError::Conflict(format!(
+                "the import is {}; only discarded imports can be deleted",
+                row.status
+            )));
+        }
+        import_repo::delete(&mut tx, &household_id, id).await?;
+        let currency = currencies::find(&mut tx, &row.currency_code, "currency").await?;
+        let view = import_view(row, &currency)?;
+        self.emit_import(&mut tx, ctx, origin, &view, "deleted")
+            .await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
     pub(super) async fn emit_import(
         &self,
         conn: &mut SqliteConnection,

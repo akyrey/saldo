@@ -7,6 +7,11 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 ### Added
 
 - Statement import: "Check again" next to "Existing transactions to check" updates that list after you link lines, commit, or add and delete transactions. It works on drafts and committed imports and changes no line. In a draft it also warns when a line set to create matches a transaction that now exists.
+- Discarded statement imports can be deleted, from the import's page and from the account's list of imports.
+
+### Fixed
+
+- Statement import: when a bank line was booked as several splits (an Amazon charge split by item, or a line linked to a split transaction), a later file covering the same days no longer lists the other splits as "Not on the statement" or matches them to another line.
 
 ## [0.22.0] - 2026-12-06
 

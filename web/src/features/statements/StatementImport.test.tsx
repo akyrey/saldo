@@ -300,6 +300,38 @@ describe("statement import", () => {
     expect(screen.queryByRole("button", { name: "Check again" })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["its own page", "/statement-imports/i1"],
+    ["the account page", "/accounts/a1"],
+  ])("deletes a discarded import from %s after asking", async (_, path) => {
+    let deleted = false;
+    const seen = fakeApi({
+      "GET /api/v1/auth/me": ME,
+      "GET /api/v1/household/members": MEMBERS,
+      "GET /api/v1/currencies": CURRENCIES,
+      "GET /api/v1/accounts/a1": { data: account("a1", "Checking", "asset") },
+      "GET /api/v1/accounts/a1/balance": { data: { balance: "0.00", currency: "EUR" } },
+      "GET /api/v1/accounts": list([account("a1", "Checking", "asset")]),
+      "GET /api/v1/categories": list([]),
+      "GET /api/v1/transactions": list([]),
+      "GET /api/v1/accounts/a1/reconciliations": list([]),
+      "GET /api/v1/statement-imports": () => list(deleted ? [] : [detail("discarded").import]),
+      "GET /api/v1/statement-imports/i1": { data: detail("discarded") },
+      "DELETE /api/v1/statement-imports/i1": () => {
+        deleted = true;
+        return new Response(null, { status: 204 });
+      },
+    });
+    const { router } = renderApp(path);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Delete november.xlsx" }));
+    expect(seen.some((r) => r.method === "DELETE")).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Really delete? november.xlsx" }));
+    await waitFor(() => expect(deleted).toBe(true));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/accounts/a1"));
+    await waitFor(() => expect(screen.queryByText(/november\.xlsx/)).not.toBeInTheDocument());
+  });
+
   it("warns when the file's balances do not add up", async () => {
     api();
     const { queryClient } = renderApp("/statement-imports/i1");

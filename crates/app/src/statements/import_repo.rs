@@ -244,6 +244,22 @@ pub(super) async fn set_status(
     Ok(())
 }
 
+/// Deletes an import; its lines and source matches go with it.
+pub(super) async fn delete(
+    conn: &mut SqliteConnection,
+    household_id: &str,
+    id: &str,
+) -> Result<(), AppError> {
+    sqlx::query!(
+        "DELETE FROM statement_imports WHERE household_id = ? AND id = ?",
+        household_id,
+        id
+    )
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
 pub(super) async fn set_summary(
     conn: &mut SqliteConnection,
     household_id: &str,

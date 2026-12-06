@@ -113,6 +113,11 @@ export async function importAction(id: string, action: ImportAction): Promise<vo
   else await call(api.POST("/api/v1/statement-imports/{id}/revert", params));
 }
 
+/** Deletes a discarded import for good. */
+export async function deleteImport(id: string): Promise<void> {
+  await call(api.DELETE("/api/v1/statement-imports/{id}", { params: { path: { id } } }));
+}
+
 /** The account's transactions a line could be linked to by hand. */
 export function linkCandidatesQuery(search: LinkSearch) {
   return queryOptions({

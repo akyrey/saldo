@@ -1813,7 +1813,8 @@ export interface paths {
     get: operations["get_import"];
     put?: never;
     post?: never;
-    delete?: never;
+    /** Deletes a discarded import and its lines (409 for any other status). */
+    delete: operations["delete_import"];
     options?: never;
     head?: never;
     patch?: never;
@@ -11670,6 +11671,41 @@ export interface operations {
         };
       };
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  delete_import: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      409: {
         headers: {
           [name: string]: unknown;
         };

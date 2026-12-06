@@ -141,6 +141,17 @@ async fn a_statement_goes_from_preview_to_commit_and_back_over_http() {
     assert_eq!(skip.status, StatusCode::OK, "{:?}", skip.body);
     assert_eq!(skip.body["data"]["action"], "skip");
 
+    // Only a discarded import can be deleted; this one is a draft.
+    let refused = server
+        .send(
+            Method::DELETE,
+            &format!("/api/v1/statement-imports/{import_id}"),
+            None,
+            &owner,
+        )
+        .await;
+    assert_eq!(refused.status, StatusCode::CONFLICT, "{:?}", refused.body);
+
     let rechecked = server
         .post(
             &format!("/api/v1/statement-imports/{import_id}/recheck"),

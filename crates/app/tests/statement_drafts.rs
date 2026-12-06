@@ -550,3 +550,37 @@ async fn the_filename_is_kept_as_a_plain_basename() {
         .unwrap();
     assert_eq!(detail.import.filename, "november.csv");
 }
+
+#[tokio::test]
+async fn only_a_discarded_import_can_be_deleted() {
+    let f = fixture().await;
+    let statements = &f.test.app.statements;
+    let detail = upload(&f, "10/11/2026;Bakery;-9,00;;;\n").await.unwrap();
+    let id = &detail.import.id;
+    assert!(matches!(
+        statements.delete(&f.ctx, Origin::Api, id).await,
+        Err(AppError::Conflict(_))
+    ));
+    statements.discard(&f.ctx, Origin::Api, id).await.unwrap();
+    let stranger = HouseholdCtx {
+        household_id: "018f0000-0000-7000-8000-000000000001".parse().unwrap(),
+        ..f.ctx
+    };
+    assert!(matches!(
+        statements.delete(&stranger, Origin::Api, id).await,
+        Err(AppError::NotFound)
+    ));
+    statements.delete(&f.ctx, Origin::Api, id).await.unwrap();
+    assert!(matches!(
+        statements.get(&f.ctx, id).await,
+        Err(AppError::NotFound)
+    ));
+
+    let committed = upload(&f, "10/11/2026;Bakery;-9,00;;;\n").await.unwrap();
+    let id = &committed.import.id;
+    statements.commit(&f.ctx, Origin::Api, id).await.unwrap();
+    assert!(matches!(
+        statements.delete(&f.ctx, Origin::Api, id).await,
+        Err(AppError::Conflict(_))
+    ));
+}

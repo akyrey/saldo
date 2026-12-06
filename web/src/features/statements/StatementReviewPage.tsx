@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useState } from "react";
 import { explain } from "@/api/errors";
 import { PageHeader } from "@/components/PageHeader";
@@ -8,6 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { accountsQuery } from "@/features/accounts/queries";
+import { DeleteImportButton } from "./DeleteImportButton";
 import {
   IMPORT_AFFECTS,
   type ImportAction,
@@ -24,6 +25,7 @@ import { actionCounts, reconcileSearch } from "./review-model";
 export function StatementReviewPage() {
   const { importId } = useParams({ from: "/app/statement-imports/$importId" });
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const detail = useQuery(importQuery(importId));
   const accounts = useQuery(accountsQuery()).data ?? [];
   const [confirm, setConfirm] = useState<"discard" | "revert" | null>(null);
@@ -141,6 +143,19 @@ export function StatementReviewPage() {
               Reconcile now
             </Link>
           </Button>
+        ) : null}
+        {view.status === "discarded" ? (
+          <DeleteImportButton
+            importId={importId}
+            filename={view.filename}
+            onDeleted={() =>
+              navigate({
+                to: "/accounts/$accountId",
+                params: { accountId: view.account_id },
+                replace: true,
+              })
+            }
+          />
         ) : null}
         {view.status === "committed" ? (
           <Button

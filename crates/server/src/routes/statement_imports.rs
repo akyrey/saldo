@@ -24,7 +24,7 @@ use crate::state::AppState;
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(list_imports, upload_import))
-        .routes(routes!(get_import))
+        .routes(routes!(get_import, delete_import))
         .routes(routes!(update_line))
         .routes(routes!(recheck_import))
         .routes(routes!(commit_import))
@@ -120,6 +120,23 @@ pub async fn get_import(
     Ok(Json(Data::new(
         state.app.statements.get(&auth.ctx, &id.to_string()).await?,
     )))
+}
+
+/// Deletes a discarded import and its lines (409 for any other status).
+#[utoipa::path(delete, path = "/statement-imports/{id}", tag = "statements", params(("id" = Uuid, Path)),
+    responses((status = 204), (status = 404, body = ErrorEnvelope), (status = 409, body = ErrorEnvelope)),
+    security(("bearer" = []), ("cookie" = [])))]
+pub async fn delete_import(
+    State(state): State<AppState>,
+    Auth(auth): Auth,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<StatusCode, ApiError> {
+    state
+        .app
+        .statements
+        .delete(&auth.ctx, Origin::Api, &id.to_string())
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Fields to change on a draft line. Missing fields stay; `null` clears.
