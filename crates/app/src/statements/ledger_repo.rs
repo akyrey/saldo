@@ -1,13 +1,23 @@
 //! SQL the classification reads: existing transactions, the reconciled-up-to
 //! date and the household's accounts.
 
+use chrono::Days;
+use saldo_core::matching::written_dates;
 use sqlx::SqliteConnection;
 
+use super::enrich::Enrichment;
+use super::parse::StatementLine;
+use crate::db::json_list;
 use crate::error::AppError;
+
+/// How far around the statement's dates existing transactions are loaded:
+/// the widest matching window (a week late, two days early) plus a margin.
+const LEDGER_MARGIN_DAYS: u64 = 10;
 
 /// A split of a group that touches the account in the date range, unless it
 /// is already linked to a line of *this* account's statements (a transfer
-/// linked from the other account's statement is still a candidate).
+/// linked from the other account's statement is still a candidate). Checking
+/// an import again keeps the splits its own lines are linked to.
 #[derive(Debug, Clone)]
 pub(super) struct LedgerRow {
     pub id: String,
@@ -21,13 +31,52 @@ pub(super) struct LedgerRow {
     pub description: String,
 }
 
-pub(super) async fn ledger(
+/// The transactions the lines could match: around every date a line may
+/// have been booked on. Splits linked to one of `own_keys` are kept (see
+/// [`LedgerRow`]).
+pub(super) async fn ledger_around(
+    conn: &mut SqliteConnection,
+    household_id: &str,
+    account_id: &str,
+    lines: &[StatementLine],
+    enrichments: &[Option<Enrichment>],
+    own_keys: &[String],
+) -> Result<Vec<LedgerRow>, AppError> {
+    // Matched Amazon orders' dates too: the purchase may be booked on one.
+    let order_dates = enrichments
+        .iter()
+        .flatten()
+        .flat_map(|e| e.order_dates.iter().copied());
+    // And the card dates written in the text, which can be weeks earlier.
+    let written = lines
+        .iter()
+        .flat_map(|l| written_dates(&l.description, l.booked_date));
+    let dates = lines
+        .iter()
+        .flat_map(|l| [l.booked_date, l.accounting_date])
+        .chain(order_dates)
+        .chain(written);
+    let (from, to) = (dates.clone().min(), dates.max());
+    let margin = Days::new(LEDGER_MARGIN_DAYS);
+    let (Some(from), Some(to)) = (
+        from.and_then(|d| d.checked_sub_days(margin)),
+        to.and_then(|d| d.checked_add_days(margin)),
+    ) else {
+        return Ok(Vec::new());
+    };
+    let (from, to) = (from.to_string(), to.to_string());
+    ledger(conn, household_id, account_id, &from, &to, own_keys).await
+}
+
+async fn ledger(
     conn: &mut SqliteConnection,
     household_id: &str,
     account_id: &str,
     from: &str,
     to: &str,
+    own_keys: &[String],
 ) -> Result<Vec<LedgerRow>, AppError> {
+    let own_keys = json_list(own_keys)?;
     Ok(sqlx::query_as!(
         LedgerRow,
         "SELECT s.id, s.group_id, s.kind, s.date, s.amount_minor, s.currency_code,
@@ -42,12 +91,14 @@ pub(super) async fn ledger(
                SELECT 1 FROM external_refs r
                WHERE r.household_id = ?1 AND r.source = 'bank-statement'
                  AND r.entity_type = 'split' AND r.local_id = s.id
-                 AND substr(r.external_id, 1, length(?2) + 1) = ?2 || ':')
+                 AND substr(r.external_id, 1, length(?2) + 1) = ?2 || ':'
+                 AND r.external_id NOT IN (SELECT value FROM json_each(?5)))
          ORDER BY s.date, s.group_id, s.position",
         household_id,
         account_id,
         from,
-        to
+        to,
+        own_keys
     )
     .fetch_all(&mut *conn)
     .await?)
@@ -118,7 +169,7 @@ pub(super) async fn source_rows(
     to: &str,
     order_ids: &[String],
 ) -> Result<Vec<SourceRowRecord>, AppError> {
-    let ids = crate::db::json_list(order_ids)?;
+    let ids = json_list(order_ids)?;
     Ok(sqlx::query_as!(
         SourceRowRecord,
         r#"SELECT id, kind, external_id, date, time, amount_minor, currency_code, row_kind, group_key,

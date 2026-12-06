@@ -8,7 +8,14 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { accountsQuery } from "@/features/accounts/queries";
-import { IMPORT_AFFECTS, importAction, importQuery, type LinePatch, updateLine } from "./queries";
+import {
+  IMPORT_AFFECTS,
+  type ImportAction,
+  importAction,
+  importQuery,
+  type LinePatch,
+  updateLine,
+} from "./queries";
 import { ReviewLines } from "./ReviewLines";
 import { ReviewNotes } from "./ReviewNotes";
 import { actionCounts, reconcileSearch } from "./review-model";
@@ -23,7 +30,7 @@ export function StatementReviewPage() {
   const refresh = () =>
     Promise.all(IMPORT_AFFECTS.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
   const act = useMutation({
-    mutationFn: (action: "commit" | "discard" | "revert") => importAction(importId, action),
+    mutationFn: (action: ImportAction) => importAction(importId, action),
     onSuccess: async () => {
       setConfirm(null);
       await refresh();
@@ -43,7 +50,7 @@ export function StatementReviewPage() {
       );
     },
   });
-  const run = (action: "commit" | "discard" | "revert") => {
+  const run = (action: ImportAction) => {
     edit.reset();
     act.mutate(action);
   };
@@ -94,7 +101,19 @@ export function StatementReviewPage() {
         editable={draft && !act.isPending}
         onChange={(position, patch) => edit.mutate({ position, patch })}
       />
-      <ReviewNotes summary={view.summary} currency={view.currency} />
+      <ReviewNotes
+        summary={view.summary}
+        currency={view.currency}
+        recheck={
+          draft || view.status === "committed"
+            ? {
+                run: () => run("recheck"),
+                disabled: busy,
+                running: act.isPending && act.variables === "recheck",
+              }
+            : null
+        }
+      />
       {error ? <Alert>{explain(error)}</Alert> : null}
       <div className="flex flex-wrap items-center gap-2">
         {draft ? (

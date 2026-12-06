@@ -86,6 +86,7 @@ Record every place where the code differs from the architecture document, why, a
 
 Choices the briefs left open (crate picked, naming, a trade-off), with one line of reasoning each, so later phases follow them.
 
+- 2026-12-06 Statement import: "Check again" (`POST /statement-imports/{id}/recheck`) finds `summary.findings` again from the stored lines, since the file is not kept. It changes no line and works on drafts and committed imports. Lines that have their transaction are pinned to it; the others, skipped ones too, are matched as at upload. A draft line set to create that matches an existing transaction gives a new finding, `created_again`.
 - 2026-12-04 Phase 15: quick capture reads one line in `saldo-core` and resolves account and payee in `saldo-app` (`capture`); iPhone Shortcuts use personal access tokens; the share target lives in the service worker because iOS has none (a Shortcut instead). OAuth for MCP is built in (no new crate): DCR, PKCE S256, rotating refresh tokens, grants in `oauth_grants`; OAuth access tokens are accepted only by `/mcp`.
 - 2026-12-03 Phase 14:
   - MCP is written by hand (about 900 lines in `crates/server/src/mcp/`) instead of with `rmcp`, so the protocol stays readable; only the stateless JSON-response form of Streamable HTTP is implemented.

@@ -26,6 +26,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(list_imports, upload_import))
         .routes(routes!(get_import))
         .routes(routes!(update_line))
+        .routes(routes!(recheck_import))
         .routes(routes!(commit_import))
         .routes(routes!(discard_import))
         .routes(routes!(revert_import))
@@ -170,6 +171,25 @@ pub async fn update_line(
         .app
         .statements
         .update_line(&auth.ctx, &id.to_string(), position, update)
+        .await?;
+    Ok(Json(Data::new(view)))
+}
+
+/// Finds the existing transactions to check again (`summary.findings`),
+/// given what was linked and created since; no line changes. For drafts and
+/// committed imports (409 otherwise).
+#[utoipa::path(post, path = "/statement-imports/{id}/recheck", tag = "statements", params(("id" = Uuid, Path)),
+    responses((status = 200, body = Data<ImportView>), (status = 404, body = ErrorEnvelope), (status = 409, body = ErrorEnvelope)),
+    security(("bearer" = []), ("cookie" = [])))]
+pub async fn recheck_import(
+    State(state): State<AppState>,
+    Auth(auth): Auth,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<Json<Data<ImportView>>, ApiError> {
+    let view = state
+        .app
+        .statements
+        .recheck(&auth.ctx, Origin::Api, &id.to_string())
         .await?;
     Ok(Json(Data::new(view)))
 }

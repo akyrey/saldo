@@ -244,6 +244,23 @@ pub(super) async fn set_status(
     Ok(())
 }
 
+pub(super) async fn set_summary(
+    conn: &mut SqliteConnection,
+    household_id: &str,
+    id: &str,
+    summary: &str,
+) -> Result<(), AppError> {
+    sqlx::query!(
+        "UPDATE statement_imports SET summary = ? WHERE household_id = ? AND id = ?",
+        summary,
+        household_id,
+        id
+    )
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
 /// The `ref_key`s of lines skipped on purpose in committed imports of the
 /// account (brief decision 7). Lines skipped automatically (already
 /// imported, or skipped before) do not count: otherwise deleting the

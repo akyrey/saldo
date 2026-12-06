@@ -12,6 +12,7 @@ const FINDING_LABELS: Record<string, string> = {
   duplicate_of: "Probably a duplicate",
   identical: "Identical transactions",
   not_on_statement: "Not on the statement",
+  created_again: "A line would create this again",
 };
 
 /** What a line's status means, for the review table. */

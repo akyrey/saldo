@@ -13,6 +13,7 @@ pub mod parse;
 mod preview;
 mod profile_repo;
 mod profiles;
+mod recheck;
 mod review;
 mod source_lookup;
 mod summary;

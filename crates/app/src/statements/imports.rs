@@ -3,8 +3,8 @@
 
 use std::collections::BTreeSet;
 
-use chrono::{Days, NaiveDate};
-use saldo_core::matching::{statement_gap, written_dates};
+use chrono::NaiveDate;
+use saldo_core::matching::statement_gap;
 use saldo_core::{AccountId, Currency, Money};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -32,9 +32,6 @@ use crate::external_refs::{BANK_STATEMENT, ExternalRefs};
 use crate::page::{Page, PageRequest};
 
 pub(super) const ENTITY: &str = "statement_import";
-/// How far around the statement's dates existing transactions are loaded:
-/// the widest matching window (a week late, two days early) plus a margin.
-const LEDGER_MARGIN_DAYS: u64 = 10;
 /// Most lines one import may hold, so a commit holds the write lock briefly.
 const MAX_IMPORT_LINES: usize = 5_000;
 
@@ -209,38 +206,9 @@ impl StatementService {
                 .await?
                 .into_iter()
                 .collect();
-        // Matched Amazon orders' dates too: the purchase may be booked on one.
-        let order_dates = enrichments
-            .iter()
-            .flatten()
-            .flat_map(|e| e.order_dates.iter().copied());
-        // And the card dates written in the text, which can be weeks earlier.
-        let written = lines
-            .iter()
-            .flat_map(|l| written_dates(&l.description, l.booked_date));
-        let dates = lines
-            .iter()
-            .flat_map(|l| [l.booked_date, l.accounting_date])
-            .chain(order_dates)
-            .chain(written);
-        let (from, to) = (dates.clone().min(), dates.max());
-        let margin = Days::new(LEDGER_MARGIN_DAYS);
-        let ledger = match (
-            from.and_then(|d| d.checked_sub_days(margin)),
-            to.and_then(|d| d.checked_add_days(margin)),
-        ) {
-            (Some(from), Some(to)) => {
-                ledger_repo::ledger(
-                    conn,
-                    &household_id,
-                    &account,
-                    &from.to_string(),
-                    &to.to_string(),
-                )
-                .await?
-            }
-            _ => Vec::new(),
-        };
+        let ledger =
+            ledger_repo::ledger_around(conn, &household_id, &account, lines, &enrichments, &[])
+                .await?;
         let reconciled_through = ledger_repo::reconciled_through(conn, &household_id, &account)
             .await?
             .map(|d| {

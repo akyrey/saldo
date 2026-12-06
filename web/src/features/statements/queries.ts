@@ -100,12 +100,14 @@ export async function updateLine(
   ).data;
 }
 
-type ImportAction = "commit" | "discard" | "revert";
+export type ImportAction = "recheck" | "commit" | "discard" | "revert";
 
-/** Commits, discards or reverts an import. */
+/** Checks an import again, or commits, discards or reverts it. */
 export async function importAction(id: string, action: ImportAction): Promise<void> {
   const params = { params: { path: { id } } };
   if (action === "commit") await call(api.POST("/api/v1/statement-imports/{id}/commit", params));
+  else if (action === "recheck")
+    await call(api.POST("/api/v1/statement-imports/{id}/recheck", params));
   else if (action === "discard")
     await call(api.POST("/api/v1/statement-imports/{id}/discard", params));
   else await call(api.POST("/api/v1/statement-imports/{id}/revert", params));

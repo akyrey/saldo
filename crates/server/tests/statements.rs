@@ -141,6 +141,16 @@ async fn a_statement_goes_from_preview_to_commit_and_back_over_http() {
     assert_eq!(skip.status, StatusCode::OK, "{:?}", skip.body);
     assert_eq!(skip.body["data"]["action"], "skip");
 
+    let rechecked = server
+        .post(
+            &format!("/api/v1/statement-imports/{import_id}/recheck"),
+            json!({}),
+            &owner,
+        )
+        .await;
+    assert_eq!(rechecked.status, StatusCode::OK, "{:?}", rechecked.body);
+    assert_eq!(rechecked.body["data"]["summary"]["findings"], json!([]));
+
     let committed = server
         .post(
             &format!("/api/v1/statement-imports/{import_id}/commit"),

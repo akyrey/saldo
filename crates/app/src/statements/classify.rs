@@ -179,16 +179,14 @@ fn match_existing(
         .collect();
     let matcher_lines: Vec<Line> = open
         .iter()
-        .map(|&i| matcher_line(&lines[i], i, known))
+        .map(|&i| {
+            let enrichment = known.enrichments.get(i).and_then(Option::as_ref);
+            matcher_line(&lines[i], enrichment, known.transfer_rules)
+        })
         .collect();
-    let (Some(first), Some(last)) = (
-        lines.iter().map(|l| l.booked_date).min(),
-        lines.iter().map(|l| l.booked_date).max(),
-    ) else {
+    let Some(range) = statement_range(lines) else {
         return Ok(Vec::new());
     };
-    let range =
-        DateRange::new(first, last).ok_or_else(|| AppError::Internal("empty range".to_string()))?;
     let result = match_ledger(&matcher_lines, &candidates, LEDGER_WINDOW_DAYS, range, &[]);
     for (line_index, candidate_index) in result.matched {
         let (row, candidate) = (&mut rows[open[line_index]], &candidates[candidate_index]);
@@ -219,14 +217,25 @@ fn match_existing(
         .collect())
 }
 
-fn matcher_line(line: &StatementLine, position: usize, known: &Known<'_>) -> Line {
+/// The days the statement covers: its first to its last booked date.
+pub(super) fn statement_range(lines: &[StatementLine]) -> Option<DateRange> {
+    let first = lines.iter().map(|l| l.booked_date).min()?;
+    let last = lines.iter().map(|l| l.booked_date).max()?;
+    DateRange::new(first, last)
+}
+
+pub(super) fn matcher_line(
+    line: &StatementLine,
+    enrichment: Option<&Enrichment>,
+    rules: &[TransferRule],
+) -> Line {
     let mut other_dates = if line.accounting_date == line.booked_date {
         vec![]
     } else {
         vec![line.accounting_date]
     };
     // A matched Amazon order's date: the purchase may be booked on it (L9).
-    if let Some(Some(enrichment)) = known.enrichments.get(position) {
+    if let Some(enrichment) = enrichment {
         other_dates.extend(enrichment.order_dates.iter().copied());
     }
     // The day the card was used, when the bank writes it in the text.
@@ -236,11 +245,11 @@ fn matcher_line(line: &StatementLine, position: usize, known: &Known<'_>) -> Lin
         other_dates,
         amount: line.amount,
         text: line.description.clone(),
-        window: transfer_rule(line, known).map(|_| TRANSFER_WINDOW),
+        window: transfer_rule(line, rules).map(|_| TRANSFER_WINDOW),
     }
 }
 
-fn ledger_splits(rows: &[LedgerRow]) -> Result<Vec<LedgerSplit>, AppError> {
+pub(super) fn ledger_splits(rows: &[LedgerRow]) -> Result<Vec<LedgerSplit>, AppError> {
     rows.iter()
         .map(|row| {
             let kind: SplitKind = serde_json::from_value(Value::String(row.kind.clone()))
@@ -265,33 +274,41 @@ fn ledger_splits(rows: &[LedgerRow]) -> Result<Vec<LedgerSplit>, AppError> {
         .collect()
 }
 
-fn finding_json(finding: &Finding, candidates: &[Candidate], currency: &Currency) -> Value {
-    let about = |index: usize| {
-        let c = &candidates[index];
-        (
-            c.splits.iter().map(ToString::to_string).collect::<Vec<_>>(),
-            c,
-        )
-    };
-    let describe = |kind: &str, index: usize| {
-        let (split_ids, c) = about(index);
-        json!({
-            "kind": kind,
-            "split_ids": split_ids,
-            "date": c.date.to_string(),
-            "amount": c.amount.to_decimal_string(currency),
-            "description": c.description,
-        })
-    };
+/// A finding of `kind` about one candidate.
+pub(super) fn describe_candidate(kind: &str, candidate: &Candidate, currency: &Currency) -> Value {
+    json!({
+        "kind": kind,
+        "split_ids": split_ids(candidate),
+        "date": candidate.date.to_string(),
+        "amount": candidate.amount.to_decimal_string(currency),
+        "description": candidate.description,
+    })
+}
+
+fn split_ids(candidate: &Candidate) -> Vec<String> {
+    candidate.splits.iter().map(ToString::to_string).collect()
+}
+
+pub(super) fn finding_json(
+    finding: &Finding,
+    candidates: &[Candidate],
+    currency: &Currency,
+) -> Value {
+    let describe =
+        |kind: &str, index: usize| describe_candidate(kind, &candidates[index], currency);
     match finding {
         Finding::DuplicateOf { candidate, of } => {
             let mut value = describe("duplicate_of", *candidate);
-            value["of_split_ids"] = json!(about(*of).0);
+            value["of_split_ids"] = json!(split_ids(&candidates[*of]));
             value
         }
         Finding::Identical { candidates: group } => {
             let mut value = describe("identical", group[0]);
-            value["split_ids"] = json!(group.iter().flat_map(|i| about(*i).0).collect::<Vec<_>>());
+            let ids: Vec<String> = group
+                .iter()
+                .flat_map(|i| split_ids(&candidates[*i]))
+                .collect();
+            value["split_ids"] = json!(ids);
             value
         }
         Finding::NotOnStatement { candidate } => describe("not_on_statement", *candidate),
@@ -299,10 +316,9 @@ fn finding_json(finding: &Finding, candidates: &[Candidate], currency: &Currency
 }
 
 /// The first transfer rule whose pattern the line's description contains.
-fn transfer_rule<'a>(line: &StatementLine, known: &Known<'a>) -> Option<&'a TransferRule> {
+fn transfer_rule<'a>(line: &StatementLine, rules: &'a [TransferRule]) -> Option<&'a TransferRule> {
     let text = line.description.to_lowercase();
-    known
-        .transfer_rules
+    rules
         .iter()
         .find(|rule| text.contains(&rule.pattern.trim().to_lowercase()))
 }
@@ -354,7 +370,7 @@ fn propose_counterparty(line: &StatementLine, known: &Known<'_>) -> Option<Strin
     if let Some(own) = by_iban(&["asset", "liability"]) {
         return Some(own);
     }
-    if let Some(rule) = transfer_rule(line, known) {
+    if let Some(rule) = transfer_rule(line, known.transfer_rules) {
         // Several accounts (two Satispay accounts on one bank account): the
         // first is proposed and the review can pick another.
         return rule.account_ids.first().cloned();

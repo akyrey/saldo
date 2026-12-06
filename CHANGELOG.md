@@ -4,6 +4,10 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+
+- Statement import: "Check again" next to "Existing transactions to check" updates that list after you link lines, commit, or add and delete transactions. It works on drafts and committed imports and changes no line. In a draft it also warns when a line set to create matches a transaction that now exists.
+
 ## [0.22.0] - 2026-12-06
 
 ### Added

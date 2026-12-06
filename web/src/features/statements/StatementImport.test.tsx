@@ -264,6 +264,42 @@ describe("statement import", () => {
     await waitFor(() => expect(seen.some((r) => r.url.endsWith("/discard"))).toBe(true));
   });
 
+  it("checks the existing transactions again", async () => {
+    let checked = false;
+    const clean = detail("draft", { summary: { findings: [] } });
+    const seen = fakeApi({
+      "GET /api/v1/auth/me": ME,
+      "GET /api/v1/household/members": MEMBERS,
+      "GET /api/v1/currencies": CURRENCIES,
+      "GET /api/v1/accounts": list([account("a1", "Checking", "asset")]),
+      "GET /api/v1/statement-imports/i1": () => ({ data: checked ? clean : detail("draft") }),
+      "POST /api/v1/statement-imports/i1/recheck": () => {
+        checked = true;
+        return { data: clean.import };
+      },
+    });
+    renderApp("/statement-imports/i1");
+    const user = userEvent.setup();
+    expect(await screen.findByText("Typed by hand")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Check again" }));
+    expect(await screen.findByText("Nothing to check.")).toBeInTheDocument();
+    expect(screen.queryByText("Typed by hand")).not.toBeInTheDocument();
+    expect(seen.some((r) => r.url.endsWith("/recheck"))).toBe(true);
+  });
+
+  it("offers no new check once an import is closed", async () => {
+    fakeApi({
+      "GET /api/v1/auth/me": ME,
+      "GET /api/v1/household/members": MEMBERS,
+      "GET /api/v1/currencies": CURRENCIES,
+      "GET /api/v1/accounts": list([account("a1", "Checking", "asset")]),
+      "GET /api/v1/statement-imports/i1": { data: detail("reverted") },
+    });
+    renderApp("/statement-imports/i1");
+    expect(await screen.findByText("Typed by hand")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Check again" })).not.toBeInTheDocument();
+  });
+
   it("warns when the file's balances do not add up", async () => {
     api();
     const { queryClient } = renderApp("/statement-imports/i1");

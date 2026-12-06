@@ -8265,6 +8265,63 @@
         ]
       }
     },
+    "/api/v1/statement-imports/{id}/recheck": {
+      "post": {
+        "tags": [
+          "statements"
+        ],
+        "summary": "Finds the existing transactions to check again (`summary.findings`),\ngiven what was linked and created since; no line changes. For drafts and\ncommitted imports (409 otherwise).",
+        "operationId": "recheck_import",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Data_ImportView"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/statement-imports/{id}/revert": {
       "post": {
         "tags": [
