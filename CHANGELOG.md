@@ -4,10 +4,12 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-06
+
 ### Added
 
 - Statement import: "Check again" next to "Existing transactions to check" updates that list after you link lines, commit, or add and delete transactions. It works on drafts and committed imports and changes no line. In a draft it also warns when a line set to create matches a transaction that now exists.
-- Discarded statement imports can be deleted, from the import's page and from the account's list of imports.
+- Discarded and reverted statement imports can be deleted, from the import's page and from the account's list of imports.
 
 ### Fixed
 
