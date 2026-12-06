@@ -4,6 +4,8 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-07
+
 ### Added
 
 - Statement import: "Create like a transaction…" on a line copies an existing transaction's description, counterparty, category, budget, bill and tags. The line keeps its own date and amount. It lists the account's latest transactions; typing searches every account.
