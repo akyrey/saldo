@@ -2,7 +2,7 @@
 // profile, committed, then reconciled from its closing balance. Runs after
 // flows.spec.ts, which sets up the household.
 import { expect, test } from "@playwright/test";
-import { createAccount, login } from "./helpers";
+import { choose, createAccount, login } from "./helpers";
 
 const MAPPING = {
   date_column: ["Data"],
@@ -33,7 +33,7 @@ test("a CSV statement is imported with a new profile, committed and reconciled",
   // A profile for this bank, written as JSON and tried on the file first.
   await page.goto("/statement-profiles");
   await page.getByLabel("Name").fill("Statement bank CSV");
-  await page.getByLabel("Account").selectOption({ label: "Statement bank" });
+  await choose(page.getByLabel("Account", { exact: true }), "Statement bank (EUR)");
   await page.getByLabel("Format").selectOption("csv");
   await page.getByLabel("Mapping (JSON)").fill(JSON.stringify(MAPPING, null, 2));
   const file = { name: "november.csv", mimeType: "text/csv", buffer: Buffer.from(CSV) };
@@ -128,4 +128,64 @@ test("an Amazon export names a bank charge, which is split by item", async ({ pa
   await expect(page).toHaveURL(new RegExp(`/accounts/${accountId}$`));
   await expect(page.getByRole("link", { name: "Import statement" })).toBeVisible();
   await expect(page.getByText("amazon.csv")).toHaveCount(0);
+});
+
+test("a statement line is created like an earlier transaction, also once its account is archived", async ({
+  page,
+}) => {
+  await login(page);
+  const accountId = await createAccount(page, "Reference bank", "asset");
+  const payeeId = await createAccount(page, "Streaming company", "expense");
+  const headers = { "X-Saldo-Csrf": "1", Origin: new URL(page.url()).origin };
+  const earlier = {
+    date: "2026-10-20",
+    description: "Film subscription",
+    source_id: accountId,
+    destination_id: payeeId,
+    amount: "9.99",
+  };
+  const saved = await page.request.post("/api/v1/transactions", {
+    headers,
+    data: { splits: [earlier] },
+  });
+  expect(saved.status(), await saved.text()).toBe(201);
+
+  await page.goto(`/accounts/${accountId}/import`);
+  await page.getByLabel("Profile").selectOption({ label: "Statement bank CSV" });
+  const statement = ["Data;Descrizione;Importo", "20/11/2026;SDD 0042 FLM;-12,99", ""];
+  await page.getByLabel("Statement file").setInputFiles({
+    name: "reference.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(statement.join("\n")),
+  });
+  await page.getByRole("button", { name: "Upload" }).click();
+  await page.getByRole("button", { name: /like a transaction$/ }).click();
+  await page.getByRole("button", { name: /like 2026-10-20 Film subscription$/ }).click();
+  await expect(page.getByText("Like “Film subscription”")).toBeVisible();
+  await expect(page.getByLabel(/^Counterparty for/).first()).toHaveValue("Streaming company (EUR)");
+  await page.getByRole("button", { name: /^Commit: 1 to create/ }).click();
+  await expect(page.getByRole("button", { name: "Revert import" })).toBeVisible();
+
+  // Archive the account: its transactions can still be edited after a warning.
+  const archived = await page.request.patch(`/api/v1/accounts/${accountId}`, {
+    headers,
+    data: { active: false },
+  });
+  expect(archived.ok()).toBe(true);
+  const response = await page.request.get(`/api/v1/transactions?account_id=${accountId}`);
+  const body = (await response.json()) as {
+    data: { id: string; splits: { description: string; amount: string }[] }[];
+  };
+  const created = body.data.find((g) => g.splits[0]?.amount === "12.99");
+  expect(created?.splits[0]?.description).toBe("Film subscription");
+  await page.goto(`/transactions/${created?.id}/edit`);
+  await page.getByLabel(/^Description/).fill("Film subscription, new price");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  const warning = page.getByRole("alertdialog");
+  await expect(warning).toContainText("an archived account: Reference bank. Save anyway?");
+  await warning.getByRole("button", { name: "Save anyway" }).click();
+  await expect(page).not.toHaveURL(/\/edit$/);
+  const after = await page.request.get(`/api/v1/transactions/${created?.id}`);
+  expect(await after.text()).toContain("Film subscription, new price");
 });

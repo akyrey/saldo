@@ -25,6 +25,7 @@ interface AccountSelectProps {
   types?: readonly string[];
   /** Offer "Create … account" for a name no account of that type has. */
   create?: AccountCreate;
+  "aria-label"?: string;
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
 }

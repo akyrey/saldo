@@ -4,6 +4,18 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+
+- Statement import: "Create like a transaction…" on a line copies an existing transaction's description, counterparty, category, budget, bill and tags. The line keeps its own date and amount. It lists the account's latest transactions; typing searches every account.
+
+### Changed
+
+- Statement import: the counterparty is a searchable field that can also create an account. The accounts in statement profiles are searchable too.
+
+### Fixed
+
+- Desktop app on macOS: questions such as "Save anyway?" on an archived account never appeared and counted as "no", so those transactions could not be saved. The same happened when deleting tags, categories, budgets, webhooks or several transactions, saving changes to a reconciled transaction, revoking tokens and disconnecting apps. Saldo now shows its own dialog.
+
 ## [0.23.0] - 2026-12-06
 
 ### Added

@@ -8,7 +8,8 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { type Account, accountsQuery } from "@/features/accounts/queries";
+import { accountsQuery } from "@/features/accounts/queries";
+import { AccountSelect } from "@/features/transactions/AccountSelect";
 import { PreviewPanel } from "./PreviewPanel";
 import { type Profile, type ProfileRequest, presetsQuery } from "./queries";
 import { partColumns } from "./review-model";
@@ -40,25 +41,14 @@ function parsed(text: string): Record<string, unknown> | null {
   }
 }
 
-function AccountOptions({ accounts }: { accounts: readonly Account[] }) {
-  return (
-    <>
-      {accounts.map((a) => (
-        <option key={a.id} value={a.id}>
-          {a.name}
-        </option>
-      ))}
-    </>
-  );
-}
+const OWN_TYPES = ["asset", "liability"];
+const ASSET_TYPES = ["asset"];
 
 /** Create or edit a statement profile, starting from a preset if wanted. */
 export function ProfileForm({ profile, onDone }: ProfileFormProps) {
   const queryClient = useQueryClient();
   const presets = useQuery(presetsQuery).data ?? [];
   const accounts = useQuery(accountsQuery()).data ?? [];
-  const own = accounts.filter((a) => a.type === "asset" || a.type === "liability");
-  const assets = accounts.filter((a) => a.type === "asset");
   const [name, setName] = useState(profile?.name ?? "");
   const [accountId, setAccountId] = useState(profile?.account_id ?? "");
   const [format, setFormat] = useState(profile?.format ?? "xlsx");
@@ -154,14 +144,16 @@ export function ProfileForm({ profile, onDone }: ProfileFormProps) {
           <Input id="profile-name" value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field id="profile-account" label="Account" error={errors.account_id}>
-          <NativeSelect
+          <AccountSelect
             id="profile-account"
+            label="Account"
+            accounts={accounts}
+            types={OWN_TYPES}
             value={accountId}
-            onChange={(e) => setAccountId(e.target.value)}
-          >
-            <option value="">Choose when importing</option>
-            <AccountOptions accounts={own} />
-          </NativeSelect>
+            onChange={setAccountId}
+            placeholder="Choose when importing"
+            clearable
+          />
         </Field>
         <Field id="profile-format" label="Format" error={errors.format}>
           <NativeSelect
@@ -179,14 +171,16 @@ export function ProfileForm({ profile, onDone }: ProfileFormProps) {
           <legend className="mb-1 text-sm font-medium">Paid from other accounts</legend>
           {columns.map((column, index) => (
             <Field key={column} id={`part-${index}`} label={column} error={errors.part_accounts}>
-              <NativeSelect
+              <AccountSelect
                 id={`part-${index}`}
+                label={column}
+                accounts={accounts}
+                types={ASSET_TYPES}
                 value={parts[column] ?? ""}
-                onChange={(e) => setParts({ ...parts, [column]: e.target.value })}
-              >
-                <option value="">A note on the payment</option>
-                <AccountOptions accounts={assets} />
-              </NativeSelect>
+                onChange={(id) => setParts({ ...parts, [column]: id })}
+                placeholder="A note on the payment"
+                clearable
+              />
             </Field>
           ))}
         </fieldset>
@@ -204,23 +198,23 @@ export function ProfileForm({ profile, onDone }: ProfileFormProps) {
                 setRules(rules.map((r, i) => (i === index ? { ...r, pattern: e.target.value } : r)))
               }
             />
-            <NativeSelect
-              aria-label={`Rule ${index + 1} account`}
-              className="sm:w-48"
-              value={rule.accountIds[0] ?? ""}
-              onChange={(e) =>
-                setRules(
-                  rules.map((r, i) =>
-                    i === index
-                      ? { ...r, accountIds: [e.target.value, ...r.accountIds.slice(1)] }
-                      : r,
-                  ),
-                )
-              }
-            >
-              <option value="">Account…</option>
-              <AccountOptions accounts={own} />
-            </NativeSelect>
+            <div className="w-full sm:w-56">
+              <AccountSelect
+                aria-label={`Rule ${index + 1} account`}
+                accounts={accounts}
+                types={OWN_TYPES}
+                value={rule.accountIds[0] ?? ""}
+                onChange={(id) =>
+                  setRules(
+                    rules.map((r, i) =>
+                      i === index ? { ...r, accountIds: [id, ...r.accountIds.slice(1)] } : r,
+                    ),
+                  )
+                }
+                placeholder="Account…"
+                clearable
+              />
+            </div>
             <Button
               variant="outline"
               size="sm"

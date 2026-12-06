@@ -2,6 +2,7 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { api, call } from "@/api/client";
 import type { components } from "@/api/schema";
 import type { LinkSearch } from "./link-model";
+import type { ReferenceSearch } from "./reference-model";
 
 export type Profile = components["schemas"]["ProfileView"];
 export type ProfileRequest = components["schemas"]["ProfileRequest"];
@@ -123,8 +124,8 @@ export async function deleteImport(id: string): Promise<void> {
   await call(api.DELETE("/api/v1/statement-imports/{id}", { params: { path: { id } } }));
 }
 
-/** The account's transactions a line could be linked to by hand. */
-export function linkCandidatesQuery(search: LinkSearch) {
+/** Transactions a line could be linked to, or created like, by hand. */
+export function linkCandidatesQuery(search: LinkSearch | ReferenceSearch) {
   return queryOptions({
     // Under "transactions", so it refreshes when transactions change.
     queryKey: ["transactions", "link-candidates", search],

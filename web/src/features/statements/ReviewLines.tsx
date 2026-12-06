@@ -2,12 +2,12 @@ import { useState } from "react";
 import { Amount } from "@/components/Amount";
 import { ExpandableText } from "@/components/ExpandableText";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { Account } from "@/features/accounts/queries";
 import type { Line, LinePatch } from "./queries";
-import { LinkPicker } from "./LinkPicker";
-import { newCounterpartyName, proposalOf, statusLabel } from "./review-model";
+import { CounterpartySelect } from "./CounterpartySelect";
+import { LineSource, type PickMode } from "./LineSource";
+import { proposalOf, statusLabel } from "./review-model";
 
 interface ReviewLinesProps {
   lines: readonly Line[];
@@ -73,12 +73,6 @@ function ProposalControls({ line, editable, onChange }: ProposalControlsProps) {
   );
 }
 
-/** The counterparty commit looks up or creates: the proposal's, when kept. */
-function counterpartyName(line: Line): string {
-  const proposal = proposalOf(line.proposal);
-  return proposal && line.use_proposal ? proposal.counterparty : newCounterpartyName(line);
-}
-
 function accountName(accounts: readonly Account[], id: string | null | undefined): string {
   return accounts.find((a) => a.id === id)?.name ?? "";
 }
@@ -92,9 +86,8 @@ export function ReviewLines({
   editable,
   onChange,
 }: ReviewLinesProps) {
-  const counterparties = accounts.filter((a) => a.id !== accountId && a.type !== "equity");
-  // The line whose link picker is open, one at a time.
-  const [picking, setPicking] = useState<number | null>(null);
+  // The line whose transaction picker is open, one at a time.
+  const [picking, setPicking] = useState<{ position: number; mode: PickMode } | null>(null);
   return (
     <ul className="divide-y rounded-md border text-sm">
       {lines.map((line) => (
@@ -109,30 +102,17 @@ export function ReviewLines({
               <span className="block text-xs text-muted-foreground">{line.reason}</span>
             ) : null}
             <ProposalControls line={line} editable={editable} onChange={onChange} />
-            {editable && picking === line.position ? (
-              <LinkPicker
-                line={line}
-                lines={lines}
-                accountId={accountId}
-                currency={currency}
-                onLink={(splitId) => {
-                  onChange(line.position, { action: "link", split_id: splitId });
-                  setPicking(null);
-                }}
-                onClose={() => setPicking(null)}
-              />
-            ) : null}
-            {editable && picking !== line.position ? (
-              <Button
-                variant="link"
-                size="sm"
-                className="flex h-auto p-0 text-xs"
-                aria-label={`Link ${line.booked_date} ${line.description} to a transaction`}
-                onClick={() => setPicking(line.position)}
-              >
-                {line.split_id ? "Link to another transaction…" : "Link to a transaction…"}
-              </Button>
-            ) : null}
+            <LineSource
+              line={line}
+              lines={lines}
+              currency={currency}
+              accountId={accountId}
+              accounts={accounts}
+              editable={editable}
+              picking={picking?.position === line.position ? picking.mode : null}
+              onPicking={(mode) => setPicking(mode && { position: line.position, mode })}
+              onChange={onChange}
+            />
             {line.parts.length > 0 ? (
               <span className="block text-xs text-muted-foreground">
                 {line.parts.map((p) => `${p.column}: ${p.amount}`).join(", ")}
@@ -158,30 +138,17 @@ export function ReviewLines({
             <span className="sm:w-28">{line.action}</span>
           )}
           {editable && line.action === "create" ? (
-            <NativeSelect
-              aria-label={`Counterparty for ${line.booked_date} ${line.description}`}
-              className="sm:w-48"
-              value={line.counterparty_account_id ?? ""}
-              onChange={(e) =>
-                onChange(line.position, { counterparty_account_id: e.target.value || null })
-              }
-            >
-              <option value="">New account: {counterpartyName(line)}</option>
-              {/* A chosen account the list leaves out still shows as chosen. */}
-              {line.counterparty_account_id &&
-              !counterparties.some((a) => a.id === line.counterparty_account_id) ? (
-                <option value={line.counterparty_account_id}>
-                  {accountName(accounts, line.counterparty_account_id) || "Chosen account"}
-                </option>
-              ) : null}
-              {counterparties.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name} ({a.type})
-                </option>
-              ))}
-            </NativeSelect>
+            <div className="sm:w-56">
+              <CounterpartySelect
+                line={line}
+                currency={currency}
+                accountId={accountId}
+                accounts={accounts}
+                onChange={onChange}
+              />
+            </div>
           ) : (
-            <span className="truncate text-muted-foreground sm:w-48">
+            <span className="truncate text-muted-foreground sm:w-56">
               {line.action === "create" ? accountName(accounts, line.counterparty_account_id) : ""}
             </span>
           )}

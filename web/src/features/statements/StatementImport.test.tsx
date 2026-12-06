@@ -3,6 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { account, CURRENCIES, fakeApi, json, list, ME, MEMBERS } from "@/test/fake-api";
+import { choose } from "@/test/combobox";
 import { renderApp } from "@/test/render-app";
 
 afterEach(() => {
@@ -47,6 +48,8 @@ function line(position: number, status: string, action: string, extra: object = 
     proposal: null,
     use_proposal: true,
     split_by_item: false,
+    reference_split_id: null,
+    reference_description: null,
     ...extra,
   };
 }
@@ -162,7 +165,10 @@ describe("statement import", () => {
     expect(screen.getByText("same amount, 1 day apart")).toBeInTheDocument();
     expect(screen.getByText("Not on the statement")).toBeInTheDocument();
     expect(screen.getByText(/Row 21: not a transaction/)).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "New account: Bar Sport" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Counterparty for 2026-11-05 Line 1")).toHaveAttribute(
+      "placeholder",
+      "New account: Bar Sport",
+    );
 
     await user.selectOptions(screen.getByLabelText("Action for 2026-11-05 Line 1"), "skip");
     await waitFor(() => expect(seen.some((r) => r.method === "PATCH")).toBe(true));
@@ -184,7 +190,7 @@ describe("statement import", () => {
     const keep = screen.getByLabelText("Use Amazon details for 2026-11-05 AMAZON EU 405-1");
     expect(keep).toBeChecked();
     // A kept proposal names the account commit will use.
-    expect(screen.getByRole("option", { name: "New account: Amazon" })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("New account: Amazon")).toBeInTheDocument();
     await user.click(screen.getByLabelText("Split by item for 2026-11-05 AMAZON EU 405-1"));
     await waitFor(() => expect(seen.some((r) => r.url.endsWith("/lines/2"))).toBe(true));
     const patch = await seen.find((r) => r.url.endsWith("/lines/2"))?.json();
@@ -224,6 +230,56 @@ describe("statement import", () => {
     const query = new URL(search?.url ?? "http://x").searchParams;
     expect(query.get("amount_min")).toBe("1.50");
     expect(query.get("account_id")).toBe("a1");
+  });
+
+  it("searches the counterparty and can go back to a new account", async () => {
+    const seen = api();
+    renderApp("/statement-imports/i1");
+    const field = await screen.findByLabelText("Counterparty for 2026-11-05 AMAZON EU 405-1");
+    await choose(field, "Groceries (EUR)", "groc");
+    await waitFor(() => expect(field).toHaveValue("Groceries (EUR)"));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Clear Counterparty for 2026-11-05 AMAZON EU 405-1" }),
+    );
+    await waitFor(() => expect(field).toHaveValue(""));
+    const patches = seen.filter((r) => r.method === "PATCH").map((r) => r.json());
+    expect(await Promise.all(patches)).toEqual([
+      { counterparty_account_id: "x1" },
+      { counterparty_account_id: null },
+    ]);
+  });
+
+  it("creates a line like a transaction picked by hand, and undoes it", async () => {
+    const split = {
+      id: "s7",
+      kind: "withdrawal",
+      date: "2026-10-02",
+      description: "Moka shop",
+      amount: "9.00",
+      currency: "EUR",
+      source_account_id: "a1",
+      destination_account_id: "x1",
+    };
+    const seen = api(true, [{ id: "g7", splits: [split] }]);
+    renderApp("/statement-imports/i1");
+    const user = userEvent.setup();
+    const label = "2026-11-05 AMAZON EU 405-1";
+    await user.click(
+      await screen.findByRole("button", { name: `Create ${label} like a transaction` }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: `Create ${label} like 2026-10-02 Moka shop` }),
+    );
+    expect(await screen.findByText(/^Like “/)).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: `Stop creating ${label} like another transaction` }),
+    );
+    await waitFor(() => expect(screen.queryByText(/^Like “/)).not.toBeInTheDocument());
+    const patches = seen.filter((r) => r.method === "PATCH").map((r) => r.json());
+    expect(await Promise.all(patches)).toEqual([
+      { action: "create", reference_split_id: "s7" },
+      { reference_split_id: null },
+    ]);
   });
 
   it("shows why a commit was refused, by row", async () => {

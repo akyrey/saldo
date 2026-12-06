@@ -2,6 +2,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { choose } from "@/test/combobox";
 import { account, CURRENCIES, fakeApi, list, ME, MEMBERS } from "@/test/fake-api";
 import { renderApp } from "@/test/render-app";
 
@@ -91,8 +92,8 @@ describe("statement profiles", () => {
     expect(screen.getByLabelText("Name")).toHaveValue("Satispay");
     await user.clear(screen.getByLabelText("Name"));
     await user.type(screen.getByLabelText("Name"), "Satispay Dario");
-    await user.selectOptions(screen.getByLabelText("Account"), "a2");
-    await user.selectOptions(screen.getByLabelText("Meal Vouchers"), "a3");
+    await choose(screen.getByLabelText("Account"), "Satispay (EUR)");
+    await choose(screen.getByLabelText("Meal Vouchers"), "Meal vouchers (EUR)");
     await user.click(screen.getByRole("button", { name: "Save profile" }));
 
     await waitFor(() => expect(seen.some((r) => r.method === "POST")).toBe(true));
