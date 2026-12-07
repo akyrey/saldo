@@ -321,7 +321,9 @@ describe("transactions", () => {
 
     const [day] = await screen.findAllByTestId("day-heading");
     if (!day) throw new Error("expected a day heading");
-    expect(within(day).getByText("-€10.00")).toBeInTheDocument();
+    // The day's total sits beside its name, not in the amount column.
+    expect(within(day).getAllByRole("cell")).toHaveLength(1);
+    expect(within(day).getByTestId("day-total")).toHaveTextContent("Total -€10.00");
     expect(screen.getByTestId("group-total")).toHaveTextContent("-€10.00");
     expect(screen.queryByText("split s3")).not.toBeInTheDocument();
 

@@ -59,6 +59,9 @@ export function Totals({ totals }: { totals: readonly CurrencyTotal[] }) {
 export const FUTURE_ROW =
   "opacity-60 transition-opacity hover:opacity-100 focus-within:opacity-100";
 
+/** A faint line between the transactions of a day; the strong lines separate days. */
+const TRANSACTION_ROW = "border-border/60";
+
 function SplitCells({ split, ctx }: { split: Split; ctx: RowContext }) {
   const flow = splitFlow(split, ctx.perspectiveAccountId);
   const category = split.category_id ? ctx.categories.get(split.category_id) : undefined;
@@ -180,7 +183,7 @@ export function GroupRows({ group, date, future, ctx }: GroupRowsProps) {
   };
   if (group.splits.length === 1) {
     return (
-      <TableRow {...rowProps} className={cn(future && FUTURE_ROW)}>
+      <TableRow {...rowProps} className={cn(TRANSACTION_ROW, future && FUTURE_ROW)}>
         <DescriptionCell split={first} ctx={ctx} className="pl-4">
           <SelectBox group={group} ctx={ctx} />
           <EditableText groupId={group.id}>{first.description}</EditableText>
@@ -192,7 +195,7 @@ export function GroupRows({ group, date, future, ctx }: GroupRowsProps) {
   }
   return (
     <>
-      <TableRow {...rowProps} className={cn(future && FUTURE_ROW)}>
+      <TableRow {...rowProps} className={cn("border-0", future && FUTURE_ROW)}>
         <TableCell className="pl-4 font-medium">
           <SelectBox group={group} ctx={ctx} />
           <EditableText groupId={group.id}>{group.title ?? first.description}</EditableText>{" "}
@@ -208,10 +211,15 @@ export function GroupRows({ group, date, future, ctx }: GroupRowsProps) {
         </TableCell>
         <EditCell groupId={group.id} />
       </TableRow>
-      {group.splits.map((split) => (
+      {group.splits.map((split, index) => (
         <TableRow
           key={split.id}
-          className={cn("border-dashed text-muted-foreground", future && FUTURE_ROW)}
+          // No lines inside a group, so its splits read as one transaction.
+          className={cn(
+            "text-muted-foreground",
+            index === group.splits.length - 1 ? TRANSACTION_ROW : "border-0",
+            future && FUTURE_ROW,
+          )}
         >
           <DescriptionCell split={split} ctx={ctx} className="pl-8">
             {split.date === date ? null : (

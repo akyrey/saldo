@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState } from "react";
+import { Amount } from "@/components/Amount";
 import { DateTile } from "@/components/DateTile";
 import {
   Table,
@@ -29,49 +30,48 @@ interface TransactionTableProps {
   selection?: Selection;
 }
 
-/**
- * A row with its label in the description column and totals in the amount column.
- * The empty cells hide with their columns, so the columns line up at every width.
- */
-function SummaryRow(props: {
-  label: ReactNode;
-  totals: readonly CurrencyTotal[];
-  className?: string;
-  testId?: string;
-}) {
+/** The day's net total per currency: grey and beside the date, unlike a transaction's amount. */
+function DayTotal({ totals }: { totals: readonly CurrencyTotal[] }) {
+  if (totals.length === 0) return null;
   return (
-    <TableRow data-testid={props.testId} className={cn("hover:bg-transparent", props.className)}>
-      <TableCell className="pt-4 pb-1 whitespace-nowrap">{props.label}</TableCell>
-      <TableCell className="hidden sm:table-cell" />
-      <TableCell className="hidden md:table-cell" />
-      <TableCell className="hidden sm:table-cell" />
-      <TableCell className="pt-4 pb-1 text-right align-bottom">
-        <Totals totals={props.totals} />
-      </TableCell>
-      <TableCell className="hidden sm:table-cell" />
-    </TableRow>
+    <span data-testid="day-total" className="block text-xs text-muted-foreground">
+      Total{" "}
+      {totals.map((t, index) => (
+        <Fragment key={t.currency}>
+          {index > 0 ? " · " : null}
+          <Amount value={t.amount} currency={t.currency} signed className="text-muted-foreground" />
+        </Fragment>
+      ))}
+    </span>
   );
 }
 
+/** One day: a strong line above its heading, and faint lines between its transactions. */
 function DaySection({ day, future, ctx }: { day: DayGroup; future: boolean; ctx: RowContext }) {
-  const label = (
-    <span className="flex items-center gap-3">
-      <DateTile date={day.date} today={ctx.today} />
-      <span className="font-medium">{dayName(day.date, ctx.today)}</span>
-    </span>
-  );
   return (
-    <>
-      <SummaryRow
-        label={label}
-        totals={day.totals}
-        testId="day-heading"
-        className={cn(future && FUTURE_ROW)}
-      />
+    <TableBody className="[&>tr:last-child>td]:pb-4">
+      <TableRow
+        data-testid="day-heading"
+        className={cn(
+          "border-t border-b-0 border-t-foreground/30 hover:bg-transparent",
+          future && FUTURE_ROW,
+        )}
+      >
+        {/* Two columns: the whole width on phones, where the others are hidden. */}
+        <TableCell colSpan={2} className="pt-3.5 pb-1.5">
+          <span className="flex items-center gap-3">
+            <DateTile date={day.date} today={ctx.today} className="shrink-0" />
+            <span>
+              <span className="font-medium">{dayName(day.date, ctx.today)}</span>
+              <DayTotal totals={day.totals} />
+            </span>
+          </span>
+        </TableCell>
+      </TableRow>
       {day.groups.map((group) => (
         <GroupRows key={group.id} group={group} date={day.date} future={future} ctx={ctx} />
       ))}
-    </>
+    </TableBody>
   );
 }
 
@@ -82,24 +82,29 @@ function UpcomingToggle(props: {
   onToggle: () => void;
 }) {
   const Chevron = props.open ? ChevronDown : ChevronRight;
-  const label = (
-    <button
-      type="button"
-      aria-expanded={props.open}
-      onClick={props.onToggle}
-      className="inline-flex items-center gap-2 rounded text-sm font-medium text-muted-foreground hover:text-foreground"
-    >
-      <Chevron className="size-4" aria-hidden />
-      Upcoming
-      <span className="rounded-full bg-muted px-2 py-0.5 text-xs">{props.count}</span>
-    </button>
-  );
   return (
-    <SummaryRow
-      label={label}
-      totals={props.totals}
-      className="border-dashed text-muted-foreground"
-    />
+    <TableRow className="text-muted-foreground hover:bg-transparent">
+      <TableCell className="whitespace-nowrap">
+        <button
+          type="button"
+          aria-expanded={props.open}
+          onClick={props.onToggle}
+          className="inline-flex items-center gap-2 rounded text-sm font-medium text-muted-foreground hover:text-foreground"
+        >
+          <Chevron className="size-4" aria-hidden />
+          Upcoming
+          <span className="rounded-full bg-muted px-2 py-0.5 text-xs">{props.count}</span>
+        </button>
+      </TableCell>
+      {/* Empty cells hide with their columns, so the total lines up at every width. */}
+      <TableCell className="hidden sm:table-cell" />
+      <TableCell className="hidden md:table-cell" />
+      <TableCell className="hidden sm:table-cell" />
+      <TableCell className="text-right">
+        <Totals totals={props.totals} />
+      </TableCell>
+      <TableCell className="hidden sm:table-cell" />
+    </TableRow>
   );
 }
 
@@ -128,22 +133,22 @@ export function TransactionTable(props: TransactionTableProps) {
           </TableHead>
         </TableRow>
       </TableHeader>
-      <TableBody>
-        {upcomingCount > 0 ? (
+      {upcomingCount > 0 ? (
+        <TableBody>
           <UpcomingToggle
             open={upcomingOpen}
             count={upcomingCount}
             totals={days.upcomingTotals}
             onToggle={() => setUpcomingToggled(!upcomingOpen)}
           />
-        ) : null}
-        {upcomingOpen
-          ? days.upcoming.map((day) => <DaySection key={day.date} day={day} future ctx={ctx} />)
-          : null}
-        {days.past.map((day) => (
-          <DaySection key={day.date} day={day} future={false} ctx={ctx} />
-        ))}
-      </TableBody>
+        </TableBody>
+      ) : null}
+      {upcomingOpen
+        ? days.upcoming.map((day) => <DaySection key={day.date} day={day} future ctx={ctx} />)
+        : null}
+      {days.past.map((day) => (
+        <DaySection key={day.date} day={day} future={false} ctx={ctx} />
+      ))}
     </Table>
   );
 }
