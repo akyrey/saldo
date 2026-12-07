@@ -4,6 +4,8 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.24.1] - 2026-12-07
+
 ### Changed
 
 - Transaction lists: a day's total now sits under the day's name, in grey, instead of in the amount column, where it looked like a transaction. A strong line separates days and a faint one separates transactions; the splits of one transaction have no lines between them.
