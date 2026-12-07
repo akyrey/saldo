@@ -322,8 +322,12 @@ describe("transactions", () => {
     const [day] = await screen.findAllByTestId("day-heading");
     if (!day) throw new Error("expected a day heading");
     // The day's total sits beside its name, not in the amount column.
-    expect(within(day).getAllByRole("cell")).toHaveLength(1);
-    expect(within(day).getByTestId("day-total")).toHaveTextContent("Total -€10.00");
+    const [heading, ...rest] = within(day).getAllByRole<HTMLTableCellElement>("cell");
+    expect(heading).toHaveTextContent("Total -€10.00");
+    // The heading fills all six columns: WebKit draws no line where a row has no cells.
+    expect(heading?.colSpan).toBe(2);
+    expect(rest).toHaveLength(4);
+    for (const cell of rest) expect(cell).toBeEmptyDOMElement();
     expect(screen.getByTestId("group-total")).toHaveTextContent("-€10.00");
     expect(screen.queryByText("split s3")).not.toBeInTheDocument();
 

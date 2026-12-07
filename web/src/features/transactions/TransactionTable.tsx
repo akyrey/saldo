@@ -34,7 +34,7 @@ interface TransactionTableProps {
 function DayTotal({ totals }: { totals: readonly CurrencyTotal[] }) {
   if (totals.length === 0) return null;
   return (
-    <span data-testid="day-total" className="block text-xs text-muted-foreground">
+    <span className="block text-xs text-muted-foreground">
       Total{" "}
       {totals.map((t, index) => (
         <Fragment key={t.currency}>
@@ -67,6 +67,11 @@ function DaySection({ day, future, ctx }: { day: DayGroup; future: boolean; ctx:
             </span>
           </span>
         </TableCell>
+        {/* Safari and the macOS app draw the row's line only over cells that exist. */}
+        <TableCell className="hidden md:table-cell" />
+        <TableCell className="hidden sm:table-cell" />
+        <TableCell className="hidden sm:table-cell" />
+        <TableCell className="hidden sm:table-cell" />
       </TableRow>
       {day.groups.map((group) => (
         <GroupRows key={group.id} group={group} date={day.date} future={future} ctx={ctx} />

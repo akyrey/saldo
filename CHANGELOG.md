@@ -4,6 +4,10 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Fixed
+
+- Transaction lists: the line between days spans the full width in Safari and the macOS desktop app.
+
 ## [0.24.2] - 2026-12-07
 
 ### Fixed
