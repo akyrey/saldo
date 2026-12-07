@@ -369,6 +369,14 @@ CREATE INDEX splits_destination_date ON splits (destination_account_id, date);
 CREATE INDEX splits_category ON splits (category_id);
 CREATE INDEX splits_budget ON splits (budget_id);
 CREATE INDEX splits_bill ON splits (bill_id);
+-- Added 2026-12-07: the splits of a group and its date; balances and budget
+-- spending read from the index alone.
+CREATE INDEX splits_household_group ON splits (household_id, group_id, date);
+CREATE INDEX splits_balance ON splits (household_id, date, source_account_id, destination_account_id,
+                                       amount_minor, foreign_currency_code, foreign_amount_minor);
+CREATE INDEX splits_budget_spend ON splits (household_id, budget_id, date, kind, amount_minor, currency_code,
+                                            foreign_amount_minor, foreign_currency_code)
+    WHERE budget_id IS NOT NULL;
 
 CREATE TABLE split_tags (
     split_id  TEXT NOT NULL REFERENCES splits (id) ON DELETE CASCADE,

@@ -176,7 +176,7 @@ async fn list_ids(
     let ids = sqlx::query_scalar!(
         r#"SELECT g.id AS "id!" FROM transaction_groups g
            WHERE g.household_id = ?1 AND EXISTS (
-             SELECT 1 FROM splits s WHERE s.group_id = g.id
+             SELECT 1 FROM splits s WHERE s.household_id = g.household_id AND s.group_id = g.id
                AND (?2 IS NULL OR s.date >= ?2) AND (?3 IS NULL OR s.date <= ?3)
                AND (?4 IS NULL OR s.source_account_id = ?4 OR s.destination_account_id = ?4)
                AND (?5 IS NULL OR s.category_id = ?5)
@@ -193,7 +193,7 @@ async fn list_ids(
                AND (?16 IS NULL OR s.amount_minor >= ?16) AND (?17 IS NULL OR s.amount_minor <= ?17)
                AND (?18 IS NULL OR ?18 = EXISTS (SELECT 1 FROM attachments at WHERE at.household_id = s.household_id
                      AND at.attachable_type = 'split' AND at.attachable_id = s.id)))
-           ORDER BY (SELECT max(s2.date) FROM splits s2 WHERE s2.group_id = g.id) DESC, g.id DESC
+           ORDER BY (SELECT max(s2.date) FROM splits s2 WHERE s2.household_id = g.household_id AND s2.group_id = g.id) DESC, g.id DESC
            LIMIT ?19 OFFSET ?20"#,
         household_id, f.from, f.to, f.account_id, f.category_id, f.tag_id, f.budget_id, f.bill_id,
         f.kind, f.q, f.owner_user_id, f.reconciled, f.no_category, f.no_budget, a.currency, a.min,
@@ -204,7 +204,7 @@ async fn list_ids(
     let total = sqlx::query_scalar!(
         r#"SELECT count(*) FROM transaction_groups g
            WHERE g.household_id = ?1 AND EXISTS (
-             SELECT 1 FROM splits s WHERE s.group_id = g.id
+             SELECT 1 FROM splits s WHERE s.household_id = g.household_id AND s.group_id = g.id
                AND (?2 IS NULL OR s.date >= ?2) AND (?3 IS NULL OR s.date <= ?3)
                AND (?4 IS NULL OR s.source_account_id = ?4 OR s.destination_account_id = ?4)
                AND (?5 IS NULL OR s.category_id = ?5)
