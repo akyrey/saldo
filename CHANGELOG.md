@@ -4,6 +4,8 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-08
+
 ### Added
 
 - Budgets: a limit warns when expenses booked on the budget are not counted because they have no amount in its currency, with a link to the transactions.
