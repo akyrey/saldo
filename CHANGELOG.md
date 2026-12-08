@@ -4,6 +4,8 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-08
+
 ### Changed
 
 - Safe to spend no longer sets aside what budgets have left. Spending under a budget now counts in "Usual spending still to come", like any other. Update the desktop app together with the server: older apps cannot show the card.
