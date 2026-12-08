@@ -9,6 +9,7 @@ use super::input::stored_schedule;
 use super::repo;
 use crate::ctx::HouseholdCtx;
 use crate::error::{AppError, parse_stored};
+use crate::transactions::recurring::fired_dates;
 
 /// One template split: what each firing books.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,7 +33,9 @@ pub(crate) struct UpcomingRecurrence {
 }
 
 /// Every active recurrence with the dates after its `fired_through` up to
-/// `to` (`max_occurrences` and `repeat_until` honoured by the schedule).
+/// `to` (`max_occurrences` and `repeat_until` honoured by the schedule),
+/// without those created by hand before the runner got to them: their
+/// transactions already count.
 /// Dates not fired yet that are already past stay in the list: the runner
 /// fires them within the hour, and the caller decides where to put them.
 pub(crate) async fn upcoming_in(
@@ -54,7 +57,11 @@ pub(crate) async fn upcoming_in(
             },
             None => schedule.first_date,
         };
-        let dates = occurrences(&schedule, from, to);
+        let created = fired_dates(&mut *conn, &household_id, &row.id, from).await?;
+        let dates: Vec<NaiveDate> = occurrences(&schedule, from, to)
+            .into_iter()
+            .filter(|date| !created.contains(date))
+            .collect();
         if dates.is_empty() {
             continue;
         }

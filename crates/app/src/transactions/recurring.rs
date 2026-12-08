@@ -2,13 +2,15 @@
 //! as any other group, plus `recurrence_id` and `recurrence_date`, whose
 //! UNIQUE pair makes firing idempotent.
 
+use std::collections::HashSet;
+
 use chrono::NaiveDate;
 use saldo_core::{GroupId, ValidatedGroup};
 use sqlx::SqliteConnection;
 
 use super::{TransactionGroupView, TransactionInput, TransactionService, prepare};
 use crate::ctx::{HouseholdCtx, Origin};
-use crate::error::AppError;
+use crate::error::{AppError, parse_stored};
 
 /// Which recurrence fires, for which date, and whether its rules run.
 pub(crate) struct Firing<'a> {
@@ -81,7 +83,27 @@ pub(crate) async fn fired_group(
     )
     .fetch_optional(&mut *conn)
     .await?;
-    id.map(|id| crate::error::parse_stored(&id)).transpose()
+    id.map(|id| parse_stored(&id)).transpose()
+}
+
+/// The dates from `from` on that `recurrence_id` already created a group for.
+pub(crate) async fn fired_dates(
+    conn: &mut SqliteConnection,
+    household_id: &str,
+    recurrence_id: &str,
+    from: NaiveDate,
+) -> Result<HashSet<NaiveDate>, AppError> {
+    let from = from.to_string();
+    let dates = sqlx::query_scalar!(
+        r#"SELECT recurrence_date AS "date!" FROM transaction_groups
+           WHERE household_id = ? AND recurrence_id = ? AND recurrence_date >= ?"#,
+        household_id,
+        recurrence_id,
+        from,
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+    dates.iter().map(|d| parse_stored(d)).collect()
 }
 
 /// The latest date `recurrence_id` created a group for.

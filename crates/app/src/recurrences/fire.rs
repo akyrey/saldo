@@ -17,7 +17,7 @@ use crate::error::{AppError, parse_stored};
 use crate::events::{NewEvent, append_event};
 use crate::identity::today_in;
 use crate::piggy_banks::add_for_split_in;
-use crate::transactions::recurring::Firing;
+use crate::transactions::recurring::{Firing, fired_dates};
 use crate::transactions::{SplitInput, TransactionGroupView, TransactionInput};
 
 /// The result of firing, also the data of the `recurrence.fired` event.
@@ -246,23 +246,31 @@ async fn unhandled(
 }
 
 /// The scheduled date a firing by hand on `date` replaces: the earliest one
-/// not handled yet (looking five years ahead), unless `date` is itself a
-/// scheduled date or already behind the runner's progress (a date before
-/// the first one still counts: paying the first one early).
+/// not handled or created yet (looking five years ahead), unless `date` is
+/// itself a scheduled date or already behind the runner's progress (a date
+/// before the first one still counts: paying the first one early). The last
+/// handled date itself is not behind: the hourly runner marks today, so
+/// `date` is usually that one.
 async fn stand_in_for(
     conn: &mut SqliteConnection,
     row: &RecurrenceRow,
     date: NaiveDate,
 ) -> Result<Option<NaiveDate>, AppError> {
     let (schedule, from) = unhandled(conn, row).await?;
-    let behind = row.fired_through.is_some() && date < from;
+    let behind = match row.fired_through.as_deref() {
+        Some(done) => date < parse_stored(done)?,
+        None => false,
+    };
     if behind || occurrences(&schedule, date, date).contains(&date) {
         return Ok(None);
     }
     let to = from
         .checked_add_months(chrono::Months::new(12 * PREVIEW_YEARS))
         .unwrap_or(NaiveDate::MAX);
-    Ok(occurrences(&schedule, from, to).first().copied())
+    let created = fired_dates(&mut *conn, &row.household_id, &row.id, from).await?;
+    Ok(occurrences(&schedule, from, to)
+        .into_iter()
+        .find(|scheduled| !created.contains(scheduled)))
 }
 
 /// The group a firing on `date` creates: the template splits, dated `date`,

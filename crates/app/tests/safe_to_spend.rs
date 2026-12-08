@@ -462,3 +462,46 @@ fn groceries_recurrence(
     input.active = Some(false);
     input
 }
+
+/// A recurrence monthly on the `moment`th, paid by hand today (the 13th):
+/// the payment is spent and must not be planned as well.
+async fn assert_paid_by_hand_counts_once(moment: &str, fire_on: NaiveDate, scheduler_ran: bool) {
+    let (test, setup) = with_household().await;
+    let ctx = setup.ctx;
+    let checking = account(&test, &ctx, "Checking", "asset", None).await;
+    let landlord = account(&test, &ctx, "Landlord", "expense", None).await;
+    let mut input = rent_recurrence(&checking, &landlord);
+    input.first_date = date(1);
+    input.repetitions[0].moment = moment.to_string();
+    let service = &test.app.recurrences;
+    let rent = service.create(&ctx, Origin::Api, input).await.unwrap();
+    if scheduler_ran {
+        service.fire_due(&ctx).await.unwrap();
+    }
+
+    service
+        .fire_early(&ctx, Origin::Api, rent.id.parse().unwrap(), fire_on)
+        .await
+        .unwrap();
+
+    let view = test
+        .app
+        .safe_to_spend
+        .current(&ctx, Scope::Household)
+        .await
+        .unwrap();
+    assert_eq!(view.safe_to_spend, "-800.00");
+}
+
+#[tokio::test]
+async fn a_recurrence_paid_early_by_hand_counts_once() {
+    assert_paid_by_hand_counts_once("14", date(13), true).await;
+    assert_paid_by_hand_counts_once("14", date(13), false).await;
+}
+
+#[tokio::test]
+async fn a_recurrence_paid_by_hand_on_its_date_counts_once() {
+    // Today, before the scheduler got to it; and created ahead for the 20th.
+    assert_paid_by_hand_counts_once("13", date(13), false).await;
+    assert_paid_by_hand_counts_once("20", date(20), true).await;
+}

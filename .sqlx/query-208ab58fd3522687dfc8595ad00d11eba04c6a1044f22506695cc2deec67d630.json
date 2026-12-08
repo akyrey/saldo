@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT recurrence_date AS \"date!\" FROM transaction_groups\n           WHERE household_id = ? AND recurrence_id = ? AND recurrence_date >= ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "date!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "transaction_groups",
+            "name": "recurrence_date"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "208ab58fd3522687dfc8595ad00d11eba04c6a1044f22506695cc2deec67d630"
+}

@@ -675,3 +675,42 @@ async fn firing_by_hand_on_a_scheduled_date_or_twice_skips_nothing_more() {
     assert_eq!(created, ["2026-12-13"]);
     assert_eq!(group_count(&f).await, 2);
 }
+
+#[tokio::test]
+async fn firing_early_after_todays_scheduler_run_still_replaces_the_next_date() {
+    let f = fixture().await;
+    // Monthly on the 14th; today is 13 November, which the hourly scheduler
+    // has already marked as handled.
+    let view = create(&f, input(&f, date(1), vec![repetition("monthly", "14")])).await;
+    let service = &f.test.app.recurrences;
+    assert!(service.fire_due(&f.ctx).await.unwrap().fired.is_empty());
+
+    let fired = service
+        .fire_early(&f.ctx, Origin::Api, id(&view), date(13))
+        .await
+        .unwrap();
+
+    assert_eq!(fired.replaces.as_deref(), Some("2026-11-14"));
+    f.test.clock.advance(TimeDelta::days(1));
+    assert!(service.fire_due(&f.ctx).await.unwrap().fired.is_empty());
+    assert_eq!(group_count(&f).await, 1);
+}
+
+#[tokio::test]
+async fn firing_by_hand_never_replaces_a_date_already_created() {
+    let f = fixture().await;
+    let view = create(&f, input(&f, date(13), vec![repetition("monthly", "20")])).await;
+    let service = &f.test.app.recurrences;
+    // 20 November is created ahead of time, so it needs no stand-in.
+    service
+        .fire_early(&f.ctx, Origin::Api, id(&view), date(20))
+        .await
+        .unwrap();
+
+    let fired = service
+        .fire_early(&f.ctx, Origin::Api, id(&view), date(13))
+        .await
+        .unwrap();
+
+    assert_eq!(fired.replaces.as_deref(), Some("2026-12-20"));
+}

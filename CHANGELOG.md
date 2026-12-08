@@ -4,6 +4,11 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Fixed
+
+- Recurring transactions: "Create today's transaction" now really replaces the next scheduled one. It only did so before the scheduler's first run of the day, so the scheduled transaction was still created, and counted twice in safe to spend and the forecast.
+- Safe to spend and the forecast no longer count a scheduled date whose transaction was already created by hand.
+
 ## [0.24.3] - 2026-12-07
 
 ### Fixed
