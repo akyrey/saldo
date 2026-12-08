@@ -14,7 +14,6 @@ pub struct Parts {
     pub spent: i64,
     pub bills: i64,
     pub planned: i64,
-    pub budgets: i64,
     pub piggy_banks: i64,
     pub savings_transfers: i64,
     /// Payments past months suggest are still to come (no bill or
@@ -31,7 +30,6 @@ pub fn safe_to_spend(p: &Parts) -> Option<i64> {
         p.spent,
         p.bills,
         p.planned,
-        p.budgets,
         p.piggy_banks,
         p.savings_transfers,
         p.likely,
@@ -117,18 +115,6 @@ pub fn piggy_bank_need(
     monthly.saturating_sub(added_this_month).max(0)
 }
 
-/// The share of `available` that belongs to `[from, month_end]`, when the
-/// limit's rest runs `[from, limit_end]`: prorated by days, rounded down.
-pub fn prorate(available: i64, from: NaiveDate, month_end: NaiveDate, limit_end: NaiveDate) -> i64 {
-    if available <= 0 || limit_end < from {
-        return 0;
-    }
-    let in_month = (month_end.min(limit_end) - from).num_days() + 1;
-    let in_limit = (limit_end - from).num_days() + 1;
-    let share = i128::from(available) * i128::from(in_month) / i128::from(in_limit);
-    i64::try_from(share).unwrap_or(available)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -145,18 +131,17 @@ mod tests {
             spent: 50_000,
             bills: 80_000,
             planned: 5_000,
-            budgets: 20_000,
             piggy_banks: 10_000,
             savings_transfers: 15_000,
             likely: 4_000,
             usual: 6_000,
         };
-        assert_eq!(safe_to_spend(&parts), Some(20_000));
+        assert_eq!(safe_to_spend(&parts), Some(40_000));
         let short = Parts {
             spent: 300_000,
             ..parts
         };
-        assert_eq!(safe_to_spend(&short), Some(-230_000));
+        assert_eq!(safe_to_spend(&short), Some(-210_000));
         let huge = Parts {
             spent: i64::MIN,
             ..Parts::default()
@@ -183,15 +168,6 @@ mod tests {
         assert_eq!(piggy_bank_need(1000, 0, 0, d(11, 20), jan), 334);
         assert_eq!(piggy_bank_need(1000, 1000, 0, d(11, 20), jan), 0);
         assert_eq!(piggy_bank_need(1000, 0, 0, d(11, 20), d(10, 1)), 0);
-    }
-
-    #[test]
-    fn prorates_limits_running_past_the_month() {
-        // A limit with 300 left until 31 December, from 21 November: 10 of 41 days.
-        assert_eq!(prorate(300, d(11, 21), d(11, 30), d(12, 31)), 73);
-        // Ends within the month: all of it.
-        assert_eq!(prorate(300, d(11, 21), d(11, 30), d(11, 30)), 300);
-        assert_eq!(prorate(-5, d(11, 21), d(11, 30), d(11, 30)), 0);
     }
 
     #[test]

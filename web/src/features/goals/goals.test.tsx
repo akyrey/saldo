@@ -57,7 +57,6 @@ const SAFE = {
     spent: "1900.00",
     bills: "120.00",
     planned: ZERO,
-    budgets: ZERO,
     piggy_banks: ZERO,
     savings_transfers: ZERO,
     likely: "12.99",

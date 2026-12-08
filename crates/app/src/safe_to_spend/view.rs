@@ -38,9 +38,6 @@ pub struct SafeToSpendParts {
     pub bills: String,
     /// Other withdrawals planned for the rest of the month.
     pub planned: String,
-    /// What budgets have left for the rest of the month (prorated by days
-    /// for limits running past it).
-    pub budgets: String,
     /// What piggy banks with a target date need this month.
     pub piggy_banks: String,
     /// Planned transfers into savings accounts.
@@ -52,11 +49,11 @@ pub struct SafeToSpendParts {
     pub likely: String,
     /// Per category (and uncategorised): what it usually costs per month,
     /// the larger of the median over the last 6 complete months and over
-    /// the last 3 (a month without spending counts as zero), minus what was spent this month, but at least the usual
-    /// daily pace for the days left. Only withdrawals in the primary
-    /// currency count, leaving out those linked to a bill, created by a
-    /// recurrence, paid to a repeating payee (`likely`) or under a budget
-    /// with a limit this month (`budgets`).
+    /// the last 3 (a month without spending counts as zero), minus what was
+    /// spent this month, but at least the usual daily pace for the days
+    /// left. Only withdrawals in the primary currency count, leaving out
+    /// those linked to a bill, created by a recurrence or paid to a
+    /// repeating payee (`likely`).
     pub usual: String,
 }
 
@@ -64,7 +61,7 @@ pub struct SafeToSpendParts {
 pub struct SafeToSpendItem {
     /// The part it belongs to, as named in `parts`.
     pub part: String,
-    /// `transaction`, `recurrence`, `bill`, `budget`, `piggy_bank` or
+    /// `transaction`, `recurrence`, `bill`, `piggy_bank` or
     /// `subscription` (`source_id` is then the expense account paid) or
     /// `category` (`source_id` is the category, empty for uncategorised).
     pub source: String,

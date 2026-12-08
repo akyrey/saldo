@@ -46,7 +46,6 @@ export const PART_LABELS: Record<string, string> = {
   spent: "Spent so far",
   bills: "Bills due",
   planned: "Planned payments",
-  budgets: "Left in budgets",
   piggy_banks: "Piggy bank targets",
   savings_transfers: "Transfers to savings",
   likely: "Likely payments (from past months)",

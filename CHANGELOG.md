@@ -4,6 +4,10 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Changed
+
+- Safe to spend no longer sets aside what budgets have left. Spending under a budget now counts in "Usual spending still to come", like any other. Update the desktop app together with the server: older apps cannot show the card.
+
 ### Fixed
 
 - Recurring transactions: "Create today's transaction" now really replaces the next scheduled one. It only did so before the scheduler's first run of the day, so the scheduled transaction was still created, and counted twice in safe to spend and the forecast.

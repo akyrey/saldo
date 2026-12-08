@@ -131,25 +131,25 @@ async fn safe_to_spend_adds_income_and_subtracts_every_commitment() {
     assert_eq!(p.spent, "300.00");
     assert_eq!(p.bills, "80.00", "at the highest amount");
     assert_eq!(p.planned, "50.00");
-    assert_eq!(p.budgets, "200.00", "500 budgeted, 300 spent");
     // 1200 over November to February.
     assert_eq!(p.piggy_banks, "300.00");
     assert_eq!(p.savings_transfers, "150.00");
-    // 2100 - (300 + 80 + 50 + 200 + 300 + 150) = 1020.
-    assert_eq!(view.safe_to_spend, "1020.00");
+    // 2100 - (300 + 80 + 50 + 300 + 150) = 1220: the 200 left in the
+    // groceries budget is not set aside.
+    assert_eq!(view.safe_to_spend, "1220.00");
     assert_eq!(view.days_left, 18);
-    assert_eq!(view.per_day, "56.66");
+    assert_eq!(view.per_day, "67.77");
     let parts: Vec<_> = view.items.iter().map(|i| i.part.as_str()).collect();
     for part in [
         "income_planned",
         "bills",
         "planned",
-        "budgets",
         "piggy_banks",
         "savings_transfers",
     ] {
         assert!(parts.contains(&part), "{part} is listed");
     }
+    assert!(!parts.contains(&"budgets"));
 }
 
 #[tokio::test]
@@ -323,6 +323,7 @@ async fn usual_spending_per_category_is_still_to_come() {
     let streaming = account(&test, &ctx, "Streaming", "expense", None).await;
     let groceries = category(&test, &ctx, "Groceries").await;
     let fun = category(&test, &ctx, "Fun").await;
+    let take_away = category(&test, &ctx, "Take away").await;
     let budget = app
         .budgets
         .create(
@@ -363,21 +364,21 @@ async fn usual_spending_per_category_is_still_to_come() {
         book(&shop, day(2026, m, 3), "400", Some(&groceries), None)
             .await
             .unwrap();
+        // Under a budget with a limit this month: usual like any other.
+        book(
+            &shop,
+            day(2026, m, 8),
+            "50",
+            Some(&take_away),
+            Some(&budget.id),
+        )
+        .await
+        .unwrap();
         // A repeating payment counts as likely, not usual.
         book(&streaming, day(2026, m, 20), "12.99", Some(&fun), None)
             .await
             .unwrap();
     }
-    // Under a budget with a limit this month: the budget covers it.
-    book(
-        &shop,
-        day(2026, 10, 8),
-        "1000",
-        Some(&groceries),
-        Some(&budget.id),
-    )
-    .await
-    .unwrap();
     // Uncategorised: 20 in September, a one-off 60 in October.
     book(&misc, day(2026, 9, 10), "20", None, None)
         .await
@@ -429,10 +430,11 @@ async fn usual_spending_per_category_is_still_to_come() {
         usual,
         vec![
             ("Groceries", "category", "300.00"),
+            ("Take away", "category", "50.00"),
             ("Uncategorised", "category", "20.00")
         ]
     );
-    assert_eq!(view.parts.usual, "320.00");
+    assert_eq!(view.parts.usual, "370.00");
     assert!(view.usual_included);
 
     // Left out of the figure on request, still listed.
@@ -442,12 +444,12 @@ async fn usual_spending_per_category_is_still_to_come() {
         .await
         .unwrap();
     assert!(!without.usual_included);
-    assert_eq!(without.parts.usual, "320.00");
-    // In minor units: "-532.99" -> -53299.
+    assert_eq!(without.parts.usual, "370.00");
+    // In minor units: "-582.99" -> -58299.
     let minor = |v: &saldo_app::safe_to_spend::SafeToSpendView| -> i64 {
         v.safe_to_spend.replace('.', "").parse().unwrap()
     };
-    assert_eq!(minor(&without) - minor(&view), 32_000);
+    assert_eq!(minor(&without) - minor(&view), 37_000);
 }
 
 fn groceries_recurrence(

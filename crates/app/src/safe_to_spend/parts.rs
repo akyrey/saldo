@@ -4,15 +4,13 @@
 use std::collections::{BTreeMap, HashSet};
 
 use chrono::NaiveDate;
-use saldo_core::safe_to_spend::{piggy_bank_need, prorate};
+use saldo_core::safe_to_spend::piggy_bank_need;
 use saldo_core::{Currency, Money};
 use sqlx::SqlitePool;
 
 use super::{Item, Month};
-use crate::budgets::{BudgetFilter, BudgetService};
 use crate::ctx::HouseholdCtx;
 use crate::error::{AppError, parse_stored};
-use crate::page::PageRequest;
 use crate::reports::{ForecastQuery, Interval, ReportQuery, ReportService};
 use crate::scope::Scope;
 
@@ -120,50 +118,6 @@ async fn savings_accounts(
     .fetch_all(pool)
     .await?;
     Ok(ids.into_iter().collect())
-}
-
-/// What each active budget has left for the rest of the month, in the
-/// primary currency: limits overlapping today to the month end, prorated by
-/// days when they run past it.
-pub(super) async fn budgets(
-    budgets: &BudgetService,
-    ctx: &HouseholdCtx,
-    month: Month,
-    currency: &Currency,
-) -> Result<Vec<Item>, AppError> {
-    let code = currency.code().to_string();
-    let filter = BudgetFilter { active: Some(true) };
-    let mut items = Vec::new();
-    for budget in budgets.list(ctx, &filter, PageRequest::max()).await?.items {
-        let id = parse_stored(&budget.id)?;
-        let limits = budgets
-            .list_limits(
-                ctx,
-                id,
-                Some(month.today),
-                Some(month.end),
-                PageRequest::max(),
-            )
-            .await?;
-        let mut reserve = 0;
-        for limit in limits.items.iter().filter(|l| l.currency == code) {
-            let start: NaiveDate = parse_stored(&limit.start_date)?;
-            let end: NaiveDate = parse_stored(&limit.end_date)?;
-            let available = minor(&limit.available, currency)?;
-            reserve += prorate(available, start.max(month.today), month.end, end);
-        }
-        if reserve > 0 {
-            items.push(Item {
-                part: "budgets",
-                source: "budget".to_string(),
-                source_id: budget.id,
-                title: budget.name,
-                date: None,
-                amount: reserve,
-            });
-        }
-    }
-    Ok(items)
 }
 
 /// What each active piggy bank with a target amount and a target date (in

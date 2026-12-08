@@ -6015,7 +6015,7 @@ export interface components {
       /** @description The part it belongs to, as named in `parts`. */
       part: string;
       /**
-       * @description `transaction`, `recurrence`, `bill`, `budget`, `piggy_bank` or
+       * @description `transaction`, `recurrence`, `bill`, `piggy_bank` or
        *     `subscription` (`source_id` is then the expense account paid) or
        *     `category` (`source_id` is the category, empty for uncategorised).
        */
@@ -6030,11 +6030,6 @@ export interface components {
     SafeToSpendParts: {
       /** @description Bills still due this month (open and overdue), at their highest amount. */
       bills: string;
-      /**
-       * @description What budgets have left for the rest of the month (prorated by days
-       *     for limits running past it).
-       */
-      budgets: string;
       /**
        * @description Deposits planned for the rest of the month (recurrences, transactions
        *     dated later).
@@ -6060,11 +6055,11 @@ export interface components {
       /**
        * @description Per category (and uncategorised): what it usually costs per month,
        *     the larger of the median over the last 6 complete months and over
-       *     the last 3 (a month without spending counts as zero), minus what was spent this month, but at least the usual
-       *     daily pace for the days left. Only withdrawals in the primary
-       *     currency count, leaving out those linked to a bill, created by a
-       *     recurrence, paid to a repeating payee (`likely`) or under a budget
-       *     with a limit this month (`budgets`).
+       *     the last 3 (a month without spending counts as zero), minus what was
+       *     spent this month, but at least the usual daily pace for the days
+       *     left. Only withdrawals in the primary currency count, leaving out
+       *     those linked to a bill, created by a recurrence or paid to a
+       *     repeating payee (`likely`).
        */
       usual: string;
     };

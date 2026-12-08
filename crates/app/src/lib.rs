@@ -184,7 +184,6 @@ impl App {
             safe_to_spend: SafeToSpendService::new(
                 pool.clone(),
                 clock.clone(),
-                BudgetService::new(pool.clone(), clock.clone()),
                 ReportService::new(pool.clone()),
                 subscriptions.clone(),
             ),

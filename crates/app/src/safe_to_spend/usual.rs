@@ -1,8 +1,8 @@
 //! "Usual spending still to come": what each category usually costs per
 //! month (`saldo_core::safe_to_spend::usual_monthly`) and is still to come
 //! this month (`still_to_come`). Spending another part already counts is
-//! left out, so nothing is counted twice: bills, recurrences, repeating
-//! payees (likely payments) and budgets with a limit this month.
+//! left out, so nothing is counted twice: bills, recurrences and repeating
+//! payees (likely payments).
 
 use std::collections::BTreeMap;
 
@@ -93,11 +93,7 @@ async fn monthly_totals(
     let household_id = ctx.household_id.to_string();
     let owner = scope.owner(ctx);
     let from = starts.first().copied().unwrap_or(month.start).to_string();
-    let (today, start, end) = (
-        month.today.to_string(),
-        month.start.to_string(),
-        month.end.to_string(),
-    );
+    let today = month.today.to_string();
     let payees = json_list(repeating_payees)?;
     let rows = sqlx::query!(
         r#"SELECT s.category_id, c.name AS "category_name?",
@@ -112,9 +108,6 @@ async fn monthly_totals(
              AND (?5 IS NULL OR src.owner_user_id = ?5)
              AND s.bill_id IS NULL AND g.recurrence_id IS NULL
              AND s.destination_account_id NOT IN (SELECT value FROM json_each(?6))
-             AND NOT EXISTS (SELECT 1 FROM budget_limits l
-                             WHERE l.household_id = s.household_id AND l.budget_id = s.budget_id
-                               AND l.start_date <= ?8 AND l.end_date >= ?7)
            GROUP BY s.category_id, c.name, substr(s.date, 1, 7)"#,
         household_id,
         code,
@@ -122,8 +115,6 @@ async fn monthly_totals(
         today,
         owner,
         payees,
-        start,
-        end,
     )
     .fetch_all(pool)
     .await?;

@@ -1,9 +1,10 @@
 //! "Safe to spend this month" (Phase 10): this month's income, received and
 //! planned, minus what was spent and what is committed: bills, planned
-//! withdrawals, what budgets have left, piggy bank targets, transfers into
-//! savings, payments past months suggest are still to come and what
-//! categories usually cost for the rest of the month. The sum is `saldo_core::safe_to_spend`; this module
-//! gathers the parts, in the primary currency only.
+//! withdrawals, piggy bank targets, transfers into savings, payments past
+//! months suggest are still to come and what categories usually cost for the
+//! rest of the month. Budgets do not count: what they have left is free to
+//! spend. The sum is `saldo_core::safe_to_spend`; this module gathers the
+//! parts, in the primary currency only.
 
 mod likely;
 mod parts;
@@ -15,7 +16,6 @@ use saldo_core::safe_to_spend::{Parts, per_day, safe_to_spend};
 use saldo_core::{Currency, Money};
 use sqlx::SqlitePool;
 
-use crate::budgets::BudgetService;
 use crate::clock::SharedClock;
 use crate::ctx::HouseholdCtx;
 use crate::currencies;
@@ -42,7 +42,6 @@ pub(crate) struct Item {
 pub struct SafeToSpendService {
     pool: SqlitePool,
     clock: SharedClock,
-    budgets: BudgetService,
     reports: ReportService,
     subscriptions: SubscriptionService,
 }
@@ -59,14 +58,12 @@ impl SafeToSpendService {
     pub fn new(
         pool: SqlitePool,
         clock: SharedClock,
-        budgets: BudgetService,
         reports: ReportService,
         subscriptions: SubscriptionService,
     ) -> Self {
         Self {
             pool,
             clock,
-            budgets,
             reports,
             subscriptions,
         }
@@ -101,7 +98,6 @@ impl SafeToSpendService {
             parts::cash_flow(&self.reports, ctx, scope, month, &currency).await?;
         let mut items =
             parts::planned(&self.pool, &self.reports, ctx, scope, month, &currency).await?;
-        items.extend(parts::budgets(&self.budgets, ctx, month, &currency).await?);
         items.extend(parts::piggy_banks(&self.pool, ctx, month, &code).await?);
         let candidates = self.subscriptions.candidates(ctx, scope).await?;
         items.extend(likely::payments(&self.pool, &candidates, ctx, month, &currency).await?);
@@ -120,7 +116,6 @@ impl SafeToSpendService {
             spent,
             bills: total("bills"),
             planned: total("planned"),
-            budgets: total("budgets"),
             piggy_banks: total("piggy_banks"),
             savings_transfers: total("savings_transfers"),
             likely: total("likely"),
@@ -177,7 +172,6 @@ fn parts_view(p: &Parts, currency: &Currency) -> SafeToSpendParts {
         spent: money(p.spent),
         bills: money(p.bills),
         planned: money(p.planned),
-        budgets: money(p.budgets),
         piggy_banks: money(p.piggy_banks),
         savings_transfers: money(p.savings_transfers),
         likely: money(p.likely),

@@ -1,0 +1,52 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT s.category_id, c.name AS \"category_name?\",\n                  substr(s.date, 1, 7) AS \"month!: String\",\n                  SUM(s.amount_minor) AS \"total!: i64\"\n           FROM splits s\n           JOIN transaction_groups g ON g.household_id = s.household_id AND g.id = s.group_id\n           JOIN accounts src ON src.household_id = s.household_id AND src.id = s.source_account_id\n           LEFT JOIN categories c ON c.household_id = s.household_id AND c.id = s.category_id\n           WHERE s.household_id = ?1 AND s.kind = 'withdrawal' AND s.currency_code = ?2\n             AND s.date >= ?3 AND s.date <= ?4\n             AND (?5 IS NULL OR src.owner_user_id = ?5)\n             AND s.bill_id IS NULL AND g.recurrence_id IS NULL\n             AND s.destination_account_id NOT IN (SELECT value FROM json_each(?6))\n           GROUP BY s.category_id, c.name, substr(s.date, 1, 7)",
+  "describe": {
+    "columns": [
+      {
+        "name": "category_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "splits",
+            "name": "category_id"
+          }
+        }
+      },
+      {
+        "name": "category_name?",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "categories",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "month!: String",
+        "ordinal": 2,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "total!: i64",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "e25502b05efa0a9b5622bd416adbb491217399c35272d19b439fa927f43bc990"
+}

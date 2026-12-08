@@ -22586,7 +22586,7 @@
           },
           "source": {
             "type": "string",
-            "description": "`transaction`, `recurrence`, `bill`, `budget`, `piggy_bank` or\n`subscription` (`source_id` is then the expense account paid) or\n`category` (`source_id` is the category, empty for uncategorised)."
+            "description": "`transaction`, `recurrence`, `bill`, `piggy_bank` or\n`subscription` (`source_id` is then the expense account paid) or\n`category` (`source_id` is the category, empty for uncategorised)."
           },
           "source_id": {
             "type": "string"
@@ -22605,7 +22605,6 @@
           "spent",
           "bills",
           "planned",
-          "budgets",
           "piggy_banks",
           "savings_transfers",
           "likely",
@@ -22615,10 +22614,6 @@
           "bills": {
             "type": "string",
             "description": "Bills still due this month (open and overdue), at their highest amount."
-          },
-          "budgets": {
-            "type": "string",
-            "description": "What budgets have left for the rest of the month (prorated by days\nfor limits running past it)."
           },
           "income_planned": {
             "type": "string",
@@ -22650,7 +22645,7 @@
           },
           "usual": {
             "type": "string",
-            "description": "Per category (and uncategorised): what it usually costs per month,\nthe larger of the median over the last 6 complete months and over\nthe last 3 (a month without spending counts as zero), minus what was spent this month, but at least the usual\ndaily pace for the days left. Only withdrawals in the primary\ncurrency count, leaving out those linked to a bill, created by a\nrecurrence, paid to a repeating payee (`likely`) or under a budget\nwith a limit this month (`budgets`)."
+            "description": "Per category (and uncategorised): what it usually costs per month,\nthe larger of the median over the last 6 complete months and over\nthe last 3 (a month without spending counts as zero), minus what was\nspent this month, but at least the usual daily pace for the days\nleft. Only withdrawals in the primary currency count, leaving out\nthose linked to a bill, created by a recurrence or paid to a\nrepeating payee (`likely`)."
           }
         }
       },
