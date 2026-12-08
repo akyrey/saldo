@@ -4,6 +4,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { api, call } from "@/api/client";
 import { errorMessage, fieldErrors } from "@/api/errors";
+import { confirmDialog } from "@/components/confirm-dialog";
 import { Field } from "@/components/Field";
 import { PageHeader } from "@/components/PageHeader";
 import { QueryState } from "@/components/QueryState";
@@ -29,7 +30,6 @@ import {
   toRequest,
   TRIGGER_KINDS,
   type ActionRow,
-  type Rule,
   type RuleForm,
   type TriggerRow,
 } from "./rule-form";
@@ -67,7 +67,7 @@ function Check(props: {
 function RuleFormFields(props: {
   initial: RuleForm;
   isNew: boolean;
-  save: (form: RuleForm) => Promise<{ data: Rule }>;
+  save: (form: RuleForm) => Promise<unknown>;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -75,9 +75,9 @@ function RuleFormFields(props: {
   const [form, setForm] = useState(props.initial);
   const mutation = useMutation({
     mutationFn: () => props.save(form),
-    onSuccess: async (result) => {
+    onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["rules"] });
-      await navigate({ to: "/rules/$ruleId", params: { ruleId: result.data.id } });
+      await navigate({ to: "/rules" });
     },
   });
   const errors = fieldErrors(mutation.error);
@@ -343,10 +343,38 @@ export function NewRulePage() {
 
 export function EditRulePage() {
   const { ruleId } = useParams({ from: "/app/rules/$ruleId" });
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const rule = useQuery(ruleQuery(ruleId));
+  const remove = useMutation({
+    mutationFn: () => call(api.DELETE("/api/v1/rules/{id}", { params: { path: { id: ruleId } } })),
+    onSuccess: async () => {
+      // Leave first: refreshing while this page is open would ask for the deleted rule.
+      await navigate({ to: "/rules" });
+      queryClient.removeQueries({ queryKey: ruleQuery(ruleId).queryKey });
+      await queryClient.invalidateQueries({ queryKey: ["rules"] });
+    },
+  });
+  const askToDelete = async (title: string) => {
+    const question = `Delete ${title}? Transactions it already changed stay as they are.`;
+    if (await confirmDialog(question, "Delete")) remove.mutate();
+  };
   return (
     <div>
-      <PageHeader title={rule.data?.title ?? "Rule"} />
+      <PageHeader
+        title={rule.data?.title ?? "Rule"}
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={remove.isPending || !rule.data}
+            onClick={() => rule.data && void askToDelete(rule.data.title)}
+          >
+            <Trash2 /> Delete
+          </Button>
+        }
+      />
+      {remove.error ? <Alert className="mb-4">{errorMessage(remove.error)}</Alert> : null}
       <QueryState isPending={rule.isPending} error={rule.error} />
       {rule.data ? (
         <RuleFormFields

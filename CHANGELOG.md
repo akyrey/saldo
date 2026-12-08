@@ -4,6 +4,14 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+
+- Rules: delete a rule from its page.
+
+### Changed
+
+- Saving a rule or a budget goes back to the list.
+
 ## [0.26.0] - 2026-12-08
 
 ### Added

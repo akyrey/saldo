@@ -117,6 +117,14 @@ describe("budgets", () => {
     });
   });
 
+  it("goes back to the list after saving a budget", async () => {
+    const seen = api({ "PATCH /api/v1/budgets/b1": { data: { ...BUDGET, updated_at: "t2" } } });
+    const { router } = renderApp("/budgets/b1");
+    await userEvent.click(await screen.findByRole("button", { name: "Save budget" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/budgets"));
+    expect(seen.some((r) => r.method === "PATCH")).toBe(true);
+  });
+
   it("edits limits on the budget page", async () => {
     const seen = api({
       "POST /api/v1/budgets/b1/limits": { data: LIMIT },

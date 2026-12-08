@@ -245,7 +245,8 @@ test("a rule built in the editor categorises a new transaction", async ({ page }
   await page.getByLabel("Trigger 1 value").fill("bakery");
   await choose(page.getByLabel("Action 1 value"), "Bread");
   await page.getByRole("button", { name: "Create rule" }).click();
-  await expect(page.getByRole("button", { name: "Test rule" })).toBeVisible();
+  // Saving goes back to the list.
+  await expect(group.getByRole("link", { name: "Bakery to bread" })).toBeVisible();
 
   const created = await page.request.post("/api/v1/transactions", {
     headers,

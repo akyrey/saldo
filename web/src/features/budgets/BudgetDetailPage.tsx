@@ -39,7 +39,10 @@ function BudgetSettings({ budget }: { budget: Budget }) {
           body: toBudgetRequest(form),
         }),
       ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["budgets"] }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["budgets"] });
+      await navigate({ to: "/budgets" });
+    },
   });
   const remove = useMutation({
     mutationFn: () =>
@@ -67,7 +70,6 @@ function BudgetSettings({ budget }: { budget: Budget }) {
         onChange={(changes) => setForm((f) => ({ ...f, ...changes }))}
       />
       {error ? <Alert>{errorMessage(error)}</Alert> : null}
-      {save.isSuccess ? <p className="text-sm text-muted-foreground">Saved.</p> : null}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={save.isPending}>
           Save budget

@@ -2,8 +2,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { account, CURRENCIES, fakeApi, list, ME, MEMBERS } from "@/test/fake-api";
+import { account, apiError, CURRENCIES, fakeApi, list, ME, MEMBERS } from "@/test/fake-api";
 import { choose } from "@/test/combobox";
+import { answerConfirm } from "@/test/confirm";
 import { renderApp } from "@/test/render-app";
 
 afterEach(() => {
@@ -144,7 +145,7 @@ describe("rule pages", () => {
 
   it("creates a rule from the editor", async () => {
     const seen = api();
-    renderApp("/rules/new?group=g1");
+    const { router } = renderApp("/rules/new?group=g1");
     await userEvent.type(await screen.findByLabelText("Title"), "Groceries");
     await userEvent.type(screen.getByLabelText("Trigger 1 value"), "supermarket");
     await choose(screen.getByLabelText("Action 1 value"), "Housing");
@@ -163,6 +164,40 @@ describe("rule pages", () => {
       triggers: [{ kind: "description_contains", value: "supermarket", negate: false }],
       actions: [{ kind: "set_category", value: "c1" }],
     });
+    await waitFor(() => expect(router.state.location.pathname).toBe("/rules"));
+  });
+
+  it("goes back to the list after saving a rule", async () => {
+    const seen = api();
+    const { router } = renderApp("/rules/r1");
+    await userEvent.click(await screen.findByRole("button", { name: "Save" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/rules"));
+    expect(seen.some((r) => r.method === "PUT")).toBe(true);
+  });
+
+  it("deletes a rule after asking, then goes back to the list", async () => {
+    const seen = api({ "DELETE /api/v1/rules/r1": () => new Response(null, { status: 204 }) });
+    const { router } = renderApp("/rules/r1");
+    const deleted = () => seen.some((r) => r.method === "DELETE");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    await answerConfirm(false);
+    expect(deleted()).toBe(false);
+    expect(router.state.location.pathname).toBe("/rules/r1");
+
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await answerConfirm(true);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/rules"));
+    expect(deleted()).toBe(true);
+  });
+
+  it("stays on the rule and says why when deleting fails", async () => {
+    api({ "DELETE /api/v1/rules/r1": apiError(500, "internal", "something broke") });
+    const { router } = renderApp("/rules/r1");
+    await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    await answerConfirm(true);
+    expect(await screen.findByText(/something broke/)).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/rules/r1");
   });
 
   it("picks a budget by name for a set_budget action", async () => {
