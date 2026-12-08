@@ -2697,6 +2697,12 @@ export interface components {
       currency: string;
       end_date: string;
       id: string;
+      /**
+       * @description How many withdrawals booked on the budget inside these dates no limit
+       *     counts: they have no amount in this currency (nor in that of another
+       *     limit for their date).
+       */
+      not_counted: number;
       notes?: string | null;
       spent: string;
       start_date: string;
@@ -3474,6 +3480,12 @@ export interface components {
         currency: string;
         end_date: string;
         id: string;
+        /**
+         * @description How many withdrawals booked on the budget inside these dates no limit
+         *     counts: they have no amount in this currency (nor in that of another
+         *     limit for their date).
+         */
+        not_counted: number;
         notes?: string | null;
         spent: string;
         start_date: string;
@@ -5209,6 +5221,12 @@ export interface components {
         currency: string;
         end_date: string;
         id: string;
+        /**
+         * @description How many withdrawals booked on the budget inside these dates no limit
+         *     counts: they have no amount in this currency (nor in that of another
+         *     limit for their date).
+         */
+        not_counted: number;
         notes?: string | null;
         spent: string;
         start_date: string;

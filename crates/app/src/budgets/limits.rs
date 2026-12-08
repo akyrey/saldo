@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use chrono::NaiveDate;
-use saldo_core::{BudgetId, Carry, Money, Spend};
+use saldo_core::{BudgetId, Carry, Money};
 use sqlx::SqliteConnection;
 
 use super::repo::{self, LimitRow};
@@ -296,10 +296,13 @@ pub(crate) async fn limit_views(
     let household_id = ctx.household_id.to_string();
     let budget = repo::find(conn, &household_id, budget_id).await?;
     let carry = view::core_carry(&budget)?;
-    let chain = match carry {
-        Carry::None => rows.clone(),
-        _ => repo::limits(conn, &household_id, budget_id, None, Some(&to)).await?,
+    // Without a carry, only the limits that share dates with the requested
+    // ones matter: one in another currency may count what these cannot.
+    let first = match carry {
+        Carry::None => rows.iter().map(|r| r.start_date.as_str()).min(),
+        _ => None,
     };
+    let chain = repo::limits(conn, &household_id, budget_id, first, Some(&to)).await?;
     let from = chain
         .iter()
         .chain(&rows)
@@ -308,30 +311,21 @@ pub(crate) async fn limit_views(
         .unwrap_or_else(|| to.clone());
     let spends = repo::spends(conn, &household_id, budget_id, &from, &to).await?;
     let spends = view::core_spends(&spends)?;
-    let carried = carried_by_id(&chain, &spends, carry)?;
-    let mut views = Vec::with_capacity(rows.len());
-    for row in rows {
-        let currency = parse_stored(&row.currency_code)?;
-        let carried_in = carried
-            .get(&row.id)
-            .copied()
-            .unwrap_or(Money::zero(currency));
-        views.push(view::limit_view(conn, row, &spends, carried_in).await?);
-    }
-    Ok(views)
-}
-
-/// What each limit of `chain` (sorted by start date) carries in, by limit ID.
-fn carried_by_id(
-    chain: &[LimitRow],
-    spends: &[Spend],
-    carry: Carry,
-) -> Result<HashMap<String, Money>, AppError> {
     let limits = chain
         .iter()
         .map(view::core_limit)
         .collect::<Result<Vec<_>, _>>()?;
-    let carried = saldo_core::carried(&limits, spends, carry)
+    let carried = saldo_core::carried(&limits, &spends, carry)
         .map_err(|e| AppError::Internal(e.to_string()))?;
-    Ok(chain.iter().map(|r| r.id.clone()).zip(carried).collect())
+    let carried: HashMap<&str, Money> = chain.iter().map(|r| r.id.as_str()).zip(carried).collect();
+    let mut views = Vec::with_capacity(rows.len());
+    for row in rows {
+        let currency = parse_stored(&row.currency_code)?;
+        let carried_in = carried
+            .get(row.id.as_str())
+            .copied()
+            .unwrap_or(Money::zero(currency));
+        views.push(view::limit_view(conn, row, &limits, &spends, carried_in).await?);
+    }
+    Ok(views)
 }

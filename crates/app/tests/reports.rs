@@ -326,6 +326,80 @@ async fn categories_tags_and_budgets_break_spending_down() {
     );
 }
 
+/// Budgeted and spent per currency and budget name.
+async fn budget_totals(test: &TestApp, ctx: &HouseholdCtx) -> Vec<[String; 4]> {
+    let nov = query(day(11, 1), day(11, 30), Interval::Month, Scope::Household);
+    let report = test.app.reports.budget_vs_actual(ctx, &nov).await.unwrap();
+    let mut totals = Vec::new();
+    for c in report.currencies {
+        for i in c.items {
+            let name = i.name.unwrap_or_else(|| "none".into());
+            totals.push([c.currency.clone(), name, i.budgeted, i.spent]);
+        }
+    }
+    totals
+}
+
+#[tokio::test]
+async fn budget_report_counts_foreign_amounts_like_the_limits_do() {
+    let (test, setup) = with_household().await;
+    let ctx = &setup.ctx;
+    let dollars = account(&test, ctx, "Dollars", "asset", Some("USD")).await;
+    let euros = account(&test, ctx, "Euros", "asset", None).await;
+    let shop = account(&test, ctx, "Shop", "expense", None).await;
+    let mut ids = Vec::new();
+    for (name, currency) in [("Home", Some("EUR")), ("Trip", Some("USD")), ("Open", None)] {
+        let input = NewBudget {
+            name: name.into(),
+            ..NewBudget::default()
+        };
+        let budgets = &test.app.budgets;
+        let view = budgets.create(ctx, Origin::Api, input).await.unwrap();
+        let id: BudgetId = view.id.parse().unwrap();
+        if let Some(currency) = currency {
+            let limit = NewBudgetLimit {
+                start_date: day(11, 1),
+                end_date: day(11, 30),
+                amount: "100".into(),
+                currency: Some(currency.into()),
+                notes: None,
+            };
+            let created = budgets.create_limit(ctx, Origin::Api, id, limit).await;
+            created.unwrap();
+        }
+        ids.push(id);
+    }
+    let (home, trip, open) = (Some(ids[0]), Some(ids[1]), Some(ids[2]));
+    for (from, amount, foreign, budget) in [
+        (&dollars, "11", Some(("10", "EUR")), home), // the limit's currency
+        (&dollars, "5", None, home),                 // no euro amount: stays in USD
+        (&euros, "20", Some(("22", "USD")), trip),   // the limit's currency
+        (&dollars, "3", Some(("2", "EUR")), trip),   // already in the limit's currency
+        (&dollars, "33", Some(("30", "EUR")), open), // no limit: the primary currency
+        (&dollars, "44", Some(("40", "EUR")), None), // no budget: the primary currency
+        (&euros, "1", Some(("2", "USD")), None),     // already in the primary currency
+    ] {
+        let mut s = split(5, from, &shop, amount);
+        s.budget_id = budget;
+        s.foreign_amount = foreign.map(|(amount, _)| amount.into());
+        s.foreign_currency = foreign.map(|(_, currency)| currency.into());
+        let input = group(vec![s]);
+        let created = test.app.transactions.create(ctx, Origin::Api, input).await;
+        created.unwrap();
+    }
+
+    assert_eq!(
+        budget_totals(&test, ctx).await,
+        [
+            ["EUR", "Home", "100.00", "10.00"],
+            ["EUR", "Open", "0.00", "30.00"],
+            ["EUR", "none", "0.00", "41.00"],
+            ["USD", "Home", "0.00", "5.00"],
+            ["USD", "Trip", "100.00", "25.00"],
+        ]
+    );
+}
+
 #[tokio::test]
 async fn net_worth_matches_account_balances() {
     let (test, setup) = with_household().await;

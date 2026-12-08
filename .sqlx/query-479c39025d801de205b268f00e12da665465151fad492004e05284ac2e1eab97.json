@@ -1,0 +1,64 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH spends AS (\n             SELECT s.*, s.foreign_currency_code IS NOT NULL AND CASE\n                 WHEN EXISTS (SELECT 1 FROM budget_limits l WHERE l.budget_id = s.budget_id\n                       AND l.household_id = s.household_id AND l.currency_code = s.currency_code\n                       AND s.date BETWEEN l.start_date AND l.end_date) THEN 0\n                 WHEN EXISTS (SELECT 1 FROM budget_limits l WHERE l.budget_id = s.budget_id\n                       AND l.household_id = s.household_id AND l.currency_code = s.foreign_currency_code\n                       AND s.date BETWEEN l.start_date AND l.end_date) THEN 1\n                 ELSE s.foreign_currency_code = (SELECT primary_currency FROM households WHERE id = ?1)\n               END AS use_foreign\n             FROM splits s\n             WHERE s.household_id = ?1 AND s.date >= ?2 AND s.date <= ?3 AND s.kind = 'withdrawal'\n               AND (?4 IS NULL OR EXISTS (SELECT 1 FROM accounts a WHERE a.household_id = s.household_id\n                     AND a.id IN (s.source_account_id, s.destination_account_id) AND a.owner_user_id = ?4))\n           )\n           SELECT s.date AS \"date!\",\n                  CASE WHEN s.use_foreign THEN s.foreign_currency_code ELSE s.currency_code END AS \"currency!: String\",\n                  b.id AS \"key?\", b.name AS \"name?\",\n                  SUM(CASE WHEN s.use_foreign THEN s.foreign_amount_minor ELSE s.amount_minor END) AS \"spent!: i64\"\n           FROM spends s LEFT JOIN budgets b ON b.id = s.budget_id AND b.household_id = s.household_id\n           GROUP BY 1, 2, 3",
+  "describe": {
+    "columns": [
+      {
+        "name": "date!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "splits",
+            "name": "date"
+          }
+        }
+      },
+      {
+        "name": "currency!: String",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "name": "key?",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "budgets",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name?",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "budgets",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "spent!: i64",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "479c39025d801de205b268f00e12da665465151fad492004e05284ac2e1eab97"
+}

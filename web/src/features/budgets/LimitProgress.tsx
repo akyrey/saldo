@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { Amount } from "@/components/Amount";
 import { cn } from "@/lib/utils";
 import { isNegative, toMinor } from "@/api/money";
@@ -59,6 +60,19 @@ export function LimitProgress({ limit, places }: LimitProgressProps) {
           className={overspent ? "text-destructive" : undefined}
         />
       </p>
+      {limit.not_counted > 0 ? (
+        <p className="text-xs text-destructive">
+          {limit.not_counted === 1 ? "1 expense is" : `${limit.not_counted} expenses are`} not
+          counted: no amount in {limit.currency}.{" "}
+          <Link
+            to="/transactions"
+            search={{ budget_id: limit.budget_id, from: limit.start_date, to: limit.end_date }}
+            className="underline"
+          >
+            Show transactions
+          </Link>
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -86,6 +86,20 @@ pub fn spent(
         })
 }
 
+/// How many spends dated inside `range` none of `limits` counts, because no
+/// limit for their date is in their currency or their foreign one.
+pub fn not_counted(range: &DateRange, limits: &[Limit], spends: &[Spend]) -> usize {
+    let is_counted = |s: &Spend| {
+        limits
+            .iter()
+            .any(|l| l.range.contains(s.date) && s.in_currency(l.amount.currency()).is_some())
+    };
+    spends
+        .iter()
+        .filter(|s| range.contains(s.date) && !is_counted(s))
+        .count()
+}
+
 /// What is left of `limit` after `spent`; negative when overspent.
 pub fn available(limit: &Limit, spent: Money) -> Result<Money, MoneyError> {
     limit.amount.checked_sub(spent)
@@ -184,6 +198,36 @@ mod tests {
             spent(&month(2026, 9), code("EUR"), &spends).unwrap(),
             eur(0)
         );
+    }
+
+    #[test]
+    fn not_counted_finds_spends_no_limit_can_count() {
+        let usd = code("USD");
+        let november = |amount| Limit {
+            range: month(2026, 11),
+            amount,
+        };
+        let spends = [
+            spend(d(2026, 11, 1), eur(250)),
+            spend(d(2026, 11, 2), Money::new(999, usd)),
+            spend(d(2026, 12, 1), Money::new(999, usd)), // outside
+            Spend {
+                date: d(2026, 11, 3),
+                amount: Money::new(1_100, usd),
+                foreign_amount: Some(eur(1_000)),
+            },
+        ];
+        let in_eur = november(eur(5_000));
+        assert_eq!(not_counted(&in_eur.range, &[in_eur], &spends), 1);
+
+        // A USD limit for the same dates counts it, one for other dates does not.
+        let in_usd = november(Money::new(5_000, usd));
+        assert_eq!(not_counted(&in_eur.range, &[in_eur, in_usd], &spends), 0);
+        let october = Limit {
+            range: month(2026, 10),
+            ..in_usd
+        };
+        assert_eq!(not_counted(&in_eur.range, &[in_eur, october], &spends), 1);
     }
 
     #[test]

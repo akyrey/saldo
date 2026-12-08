@@ -12,7 +12,8 @@ use crate::error::AppError;
 impl ReportService {
     /// Budgeted and spent per budget, interval and currency. A limit counts
     /// in the interval its start date falls in; spending is filtered by the
-    /// scope, limits are not (budgets belong to the household).
+    /// scope, limits are not (budgets belong to the household). Each
+    /// withdrawal counts once, in one currency: see [`spent_rows`].
     pub async fn budget_vs_actual(
         &self,
         ctx: &HouseholdCtx,
@@ -64,6 +65,10 @@ impl ReportService {
     }
 }
 
+/// The withdrawals per day, currency and budget. One with a foreign amount
+/// counts in the currency of its budget's limit for that date, so the report
+/// agrees with the limit; without such a limit, in the primary currency when
+/// either amount is in it. Anything else counts in its own currency.
 async fn spent_rows(
     conn: &mut SqliteConnection,
     ctx: &HouseholdCtx,
@@ -72,13 +77,27 @@ async fn spent_rows(
     let (household_id, owner) = (ctx.household_id.to_string(), query.scope.owner(ctx));
     let (from, to) = (query.from.to_string(), query.to.to_string());
     let rows = sqlx::query!(
-        r#"SELECT s.date AS "date!", s.currency_code AS "currency!", b.id AS "key?", b.name AS "name?",
-                  SUM(s.amount_minor) AS "spent!: i64"
-           FROM splits s LEFT JOIN budgets b ON b.id = s.budget_id AND b.household_id = s.household_id
-           WHERE s.household_id = ?1 AND s.date >= ?2 AND s.date <= ?3 AND s.kind = 'withdrawal'
-             AND (?4 IS NULL OR EXISTS (SELECT 1 FROM accounts a WHERE a.household_id = s.household_id
-                   AND a.id IN (s.source_account_id, s.destination_account_id) AND a.owner_user_id = ?4))
-           GROUP BY s.date, s.currency_code, b.id"#,
+        r#"WITH spends AS (
+             SELECT s.*, s.foreign_currency_code IS NOT NULL AND CASE
+                 WHEN EXISTS (SELECT 1 FROM budget_limits l WHERE l.budget_id = s.budget_id
+                       AND l.household_id = s.household_id AND l.currency_code = s.currency_code
+                       AND s.date BETWEEN l.start_date AND l.end_date) THEN 0
+                 WHEN EXISTS (SELECT 1 FROM budget_limits l WHERE l.budget_id = s.budget_id
+                       AND l.household_id = s.household_id AND l.currency_code = s.foreign_currency_code
+                       AND s.date BETWEEN l.start_date AND l.end_date) THEN 1
+                 ELSE s.foreign_currency_code = (SELECT primary_currency FROM households WHERE id = ?1)
+               END AS use_foreign
+             FROM splits s
+             WHERE s.household_id = ?1 AND s.date >= ?2 AND s.date <= ?3 AND s.kind = 'withdrawal'
+               AND (?4 IS NULL OR EXISTS (SELECT 1 FROM accounts a WHERE a.household_id = s.household_id
+                     AND a.id IN (s.source_account_id, s.destination_account_id) AND a.owner_user_id = ?4))
+           )
+           SELECT s.date AS "date!",
+                  CASE WHEN s.use_foreign THEN s.foreign_currency_code ELSE s.currency_code END AS "currency!: String",
+                  b.id AS "key?", b.name AS "name?",
+                  SUM(CASE WHEN s.use_foreign THEN s.foreign_amount_minor ELSE s.amount_minor END) AS "spent!: i64"
+           FROM spends s LEFT JOIN budgets b ON b.id = s.budget_id AND b.household_id = s.household_id
+           GROUP BY 1, 2, 3"#,
         household_id,
         from,
         to,

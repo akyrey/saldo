@@ -30,6 +30,7 @@ const LIMIT = {
   carried: "0.00",
   spent: "330.00",
   available: "-30.00",
+  not_counted: 0,
   notes: null,
   created_at: "",
   updated_at: "",
@@ -73,6 +74,25 @@ describe("budgets", () => {
     expect(bar).toHaveAttribute("aria-valuenow", "82");
     expect(screen.getByText(/carried/)).toBeInTheDocument();
     expect(screen.getByText(/Left:/)).toBeInTheDocument();
+  });
+
+  it("warns about expenses without an amount in the limit's currency", async () => {
+    api({ "GET /api/v1/budgets/b1/limits": list([{ ...LIMIT, not_counted: 2 }]) });
+    renderApp("/budgets?month=2026-11");
+
+    expect(await screen.findByText(/2 expenses are not counted: no amount in EUR/)).toBeVisible();
+    const href = screen.getByRole("link", { name: "Show transactions" }).getAttribute("href");
+    expect(href).toContain("budget_id=b1");
+    expect(href).toContain("from=2026-11-01");
+    expect(href).toContain("to=2026-11-30");
+  });
+
+  it("shows no such warning when every expense counts", async () => {
+    api();
+    renderApp("/budgets?month=2026-11");
+
+    await screen.findByTestId("limit-l1");
+    expect(screen.queryByText(/not counted/)).not.toBeInTheDocument();
   });
 
   it("creates a budget with an automatic limit", async () => {

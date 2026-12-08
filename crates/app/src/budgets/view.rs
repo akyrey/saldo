@@ -56,6 +56,10 @@ pub struct BudgetLimitView {
     pub carried: String,
     pub spent: String,
     pub available: String,
+    /// How many withdrawals booked on the budget inside these dates no limit
+    /// counts: they have no amount in this currency (nor in that of another
+    /// limit for their date).
+    pub not_counted: usize,
     pub notes: Option<String>,
     pub created_at: String,
     pub updated_at: String,
@@ -150,10 +154,12 @@ pub(crate) fn core_spends(rows: &[SpendRow]) -> Result<Vec<Spend>, AppError> {
 }
 
 /// The view of a limit, with spent and available computed by `saldo-core`
-/// from `spends` (which must cover the limit's dates) and `carried`.
+/// from `spends` (which must cover the limit's dates) and `carried`. `limits`
+/// are the budget's limits that share dates with this one, itself included.
 pub(crate) async fn limit_view(
     conn: &mut SqliteConnection,
     row: LimitRow,
+    limits: &[Limit],
     spends: &[Spend],
     carried: Money,
 ) -> Result<BudgetLimitView, AppError> {
@@ -176,6 +182,7 @@ pub(crate) async fn limit_view(
         carried: carried.to_decimal_string(&currency),
         spent: spent.to_decimal_string(&currency),
         available: available.to_decimal_string(&currency),
+        not_counted: saldo_core::not_counted(&limit.range, limits, spends),
         notes: row.notes,
         created_at: row.created_at,
         updated_at: row.updated_at,

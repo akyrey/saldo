@@ -4,6 +4,14 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+
+- Budgets: a limit warns when expenses booked on the budget are not counted because they have no amount in its currency, with a link to the transactions.
+
+### Changed
+
+- Budget vs actual: an expense with a foreign amount (a meal voucher with its euro value, for example) counts in the currency of the budget's limit, like on the budgets page. Without a limit or a budget it counts in the primary currency.
+
 ## [0.25.0] - 2026-12-08
 
 ### Changed

@@ -111,7 +111,9 @@ pub use balance::{apply_deltas, balance_deltas};
 pub use bills::{
     Bill, BillFrequency, BillPeriod, BillSchedule, PeriodStatus, ReminderKind, reminder_due,
 };
-pub use budget::{AutoBudget, AutoBudgetType, Limit, Spend, auto_limits, available, spent};
+pub use budget::{
+    AutoBudget, AutoBudgetType, Limit, Spend, auto_limits, available, not_counted, spent,
+};
 pub use carry::{Carry, carried};
 pub use currency::{Currency, CurrencyCode, MAX_DECIMAL_PLACES};
 pub use error::{

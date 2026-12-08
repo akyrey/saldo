@@ -11728,6 +11728,7 @@
           "carried",
           "spent",
           "available",
+          "not_counted",
           "created_at",
           "updated_at"
         ],
@@ -11756,6 +11757,11 @@
           },
           "id": {
             "type": "string"
+          },
+          "not_counted": {
+            "type": "integer",
+            "description": "How many withdrawals booked on the budget inside these dates no limit\ncounts: they have no amount in this currency (nor in that of another\nlimit for their date).",
+            "minimum": 0
           },
           "notes": {
             "type": [
@@ -14167,6 +14173,7 @@
               "carried",
               "spent",
               "available",
+              "not_counted",
               "created_at",
               "updated_at"
             ],
@@ -14195,6 +14202,11 @@
               },
               "id": {
                 "type": "string"
+              },
+              "not_counted": {
+                "type": "integer",
+                "description": "How many withdrawals booked on the budget inside these dates no limit\ncounts: they have no amount in this currency (nor in that of another\nlimit for their date).",
+                "minimum": 0
               },
               "notes": {
                 "type": [
@@ -19842,6 +19854,7 @@
                 "carried",
                 "spent",
                 "available",
+                "not_counted",
                 "created_at",
                 "updated_at"
               ],
@@ -19870,6 +19883,11 @@
                 },
                 "id": {
                   "type": "string"
+                },
+                "not_counted": {
+                  "type": "integer",
+                  "description": "How many withdrawals booked on the budget inside these dates no limit\ncounts: they have no amount in this currency (nor in that of another\nlimit for their date).",
+                  "minimum": 0
                 },
                 "notes": {
                   "type": [

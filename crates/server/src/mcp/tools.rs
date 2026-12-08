@@ -148,7 +148,9 @@ fn describe(name: &str) -> (&'static str, Value) {
             report_schema(),
         ),
         "budget_vs_actual" => (
-            "Per budget: amount budgeted and spent per interval and in total.",
+            "Per budget: amount budgeted and spent per interval and in total. An expense with a \
+             foreign amount counts in the currency of the budget's limit, or else in the primary \
+             currency.",
             report_schema(),
         ),
         "year_over_year" => (

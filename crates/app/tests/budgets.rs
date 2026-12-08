@@ -625,3 +625,50 @@ async fn deleting_a_budget_clears_its_splits_and_limits() {
     assert_eq!(count(&test, "budget_limits").await, 0);
     assert_eq!(count(&test, "budgets").await, 0);
 }
+
+#[tokio::test]
+async fn limits_say_how_many_expenses_they_cannot_count() {
+    let (test, setup) = with_household().await;
+    let ctx = &setup.ctx;
+    let id = budget(&test, ctx, "Lunch").await;
+    let created = test
+        .app
+        .budgets
+        .create_limit(ctx, Origin::Api, id, limit(date(1), date(30), "100"))
+        .await
+        .unwrap();
+    assert_eq!(created.not_counted, 0);
+
+    let dollars = account(&test, ctx, "Dollars", "asset", Some("USD")).await;
+    let shop = account(&test, ctx, "Shop", "expense", None).await;
+    let mut with_eur = split(5, &dollars, &shop, "11");
+    with_eur.budget_id = Some(id);
+    with_eur.foreign_amount = Some("10".into());
+    with_eur.foreign_currency = Some("EUR".into());
+    let mut without_eur = split(6, &dollars, &shop, "7");
+    without_eur.budget_id = Some(id);
+    for s in [with_eur, without_eur] {
+        test.app
+            .transactions
+            .create(ctx, Origin::Api, group(vec![s]))
+            .await
+            .unwrap();
+    }
+    let view = test.app.budgets.get_limit(ctx, &created.id).await.unwrap();
+    assert_eq!((view.spent.as_str(), view.not_counted), ("10.00", 1));
+
+    // A USD limit for the same dates counts the other one.
+    let in_usd = NewBudgetLimit {
+        currency: Some("USD".into()),
+        ..limit(date(1), date(30), "50")
+    };
+    let in_usd = test
+        .app
+        .budgets
+        .create_limit(ctx, Origin::Api, id, in_usd)
+        .await
+        .unwrap();
+    assert_eq!((in_usd.spent.as_str(), in_usd.not_counted), ("18.00", 0));
+    let view = test.app.budgets.get_limit(ctx, &created.id).await.unwrap();
+    assert_eq!(view.not_counted, 0);
+}
