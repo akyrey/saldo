@@ -1,9 +1,12 @@
-import { useQueries } from "@tanstack/react-query";
-import { Minus, Plus } from "lucide-react";
+import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
+import { Minus, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { errorMessage } from "@/api/errors";
 import { Amount } from "@/components/Amount";
+import { confirmDialog } from "@/components/confirm-dialog";
 import { PageHeader } from "@/components/PageHeader";
 import { QueryState } from "@/components/QueryState";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   accountsQuery,
@@ -14,7 +17,7 @@ import {
 import { MoneyDialog } from "./MoneyDialog";
 import { NewPiggyBankForm } from "./NewPiggyBankForm";
 import { progressPercent, type Direction } from "./progress";
-import { piggyBanksQuery, type PiggyBank } from "./queries";
+import { deletePiggyBank, piggyBanksQuery, type PiggyBank } from "./queries";
 
 function ProgressBar({ percent, label }: { percent: number; label: string }) {
   return (
@@ -36,9 +39,18 @@ interface CardProps {
   places: number;
   accounts: readonly Account[];
   onMoney: (direction: Direction) => void;
+  onDeleted: () => Promise<unknown>;
 }
 
-function PiggyBankCard({ piggyBank, places, accounts, onMoney }: CardProps) {
+function PiggyBankCard({ piggyBank, places, accounts, onMoney, onDeleted }: CardProps) {
+  const remove = useMutation({
+    mutationFn: () => deletePiggyBank(piggyBank.id),
+    onSuccess: onDeleted,
+  });
+  const askToDelete = async () => {
+    const question = `Delete ${piggyBank.name} and its history? The money stays in your accounts.`;
+    if (await confirmDialog(question, "Delete")) remove.mutate();
+  };
   const percent = progressPercent(piggyBank.saved_amount, piggyBank.target_amount, places);
   const names = piggyBank.accounts
     .map((a) => accounts.find((account) => account.id === a.account_id)?.name ?? a.account_id)
@@ -65,12 +77,23 @@ function PiggyBankCard({ piggyBank, places, accounts, onMoney }: CardProps) {
         {piggyBank.target_date ? `by ${piggyBank.target_date} · ` : ""}
         in {names}
       </p>
-      <div className="flex gap-2">
+      {remove.error ? <Alert>{errorMessage(remove.error)}</Alert> : null}
+      <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" onClick={() => onMoney("add")}>
           <Plus /> Add money
         </Button>
         <Button size="sm" variant="outline" onClick={() => onMoney("remove")}>
           <Minus /> Remove money
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="ml-auto"
+          aria-label={`Delete ${piggyBank.name}`}
+          disabled={remove.isPending}
+          onClick={() => void askToDelete()}
+        >
+          <Trash2 />
         </Button>
       </div>
     </li>
@@ -78,6 +101,7 @@ function PiggyBankCard({ piggyBank, places, accounts, onMoney }: CardProps) {
 }
 
 export function PiggyBanksPage() {
+  const queryClient = useQueryClient();
   const [piggyBanks, accounts, currencies] = useQueries({
     queries: [piggyBanksQuery, accountsQuery(), currenciesQuery],
   });
@@ -85,6 +109,12 @@ export function PiggyBanksPage() {
   const [money, setMoney] = useState<{ id: string; direction: Direction } | null>(null);
   const error = piggyBanks.error ?? accounts.error;
   const assets = (accounts.data ?? []).filter((a) => a.type === "asset" && a.active);
+  // Recurring transactions that fed the piggy bank lose their link to it.
+  const refreshAfterDelete = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["piggy-banks"] }),
+      queryClient.invalidateQueries({ queryKey: ["recurrences"] }),
+    ]);
   const selected = piggyBanks.data?.find((p) => p.id === money?.id);
 
   return (
@@ -112,6 +142,7 @@ export function PiggyBanksPage() {
             places={placesOf(currencies.data, piggyBank.currency)}
             accounts={accounts.data ?? []}
             onMoney={(direction) => setMoney({ id: piggyBank.id, direction })}
+            onDeleted={refreshAfterDelete}
           />
         ))}
       </ul>

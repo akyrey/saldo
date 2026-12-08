@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { account, apiError, CURRENCIES, fakeApi, json, list, ME, MEMBERS } from "@/test/fake-api";
+import { answerConfirm } from "@/test/confirm";
 import { renderApp } from "@/test/render-app";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -99,6 +100,36 @@ describe("PiggyBanksPage", () => {
     await waitFor(() => expect(screen.queryByRole("form", { name: "New piggy bank" })).toBeNull());
     const body = await bodyOf(seen, "POST", "/api/v1/piggy-banks");
     expect(body).toMatchObject({ name: "Car", target_amount: "5000", account_ids: ["a1", "a2"] });
+  });
+
+  it("deletes a piggy bank after asking", async () => {
+    let banks = [HOLIDAY];
+    const seen = api({
+      "GET /api/v1/piggy-banks": () => list(banks),
+      "DELETE /api/v1/piggy-banks/p1": () => {
+        banks = [];
+        return new Response(null, { status: 204 });
+      },
+    });
+    renderApp("/piggy-banks");
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Delete Holiday" }));
+    await answerConfirm(false);
+    expect(seen.some((r) => r.method === "DELETE")).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "Delete Holiday" }));
+    await answerConfirm(true);
+    expect(await screen.findByText("No piggy banks yet.")).toBeInTheDocument();
+  });
+
+  it("keeps the piggy bank and says why when deleting fails", async () => {
+    api({ "DELETE /api/v1/piggy-banks/p1": apiError(500, "internal", "something broke") });
+    renderApp("/piggy-banks");
+    await userEvent.click(await screen.findByRole("button", { name: "Delete Holiday" }));
+    await answerConfirm(true);
+    expect(await screen.findByText(/something broke/)).toBeInTheDocument();
+    expect(screen.getByRole("listitem", { name: "Holiday" })).toBeInTheDocument();
   });
 
   it("reports a failed list", async () => {

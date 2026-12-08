@@ -4,6 +4,10 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+
+- Piggy banks: delete one from its card. The money stays in the accounts.
+
 ## [0.27.0] - 2026-12-09
 
 ### Added
