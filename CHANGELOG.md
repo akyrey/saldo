@@ -4,6 +4,8 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-09
+
 ### Added
 
 - Rules: delete a rule from its page.
