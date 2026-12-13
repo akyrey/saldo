@@ -13,6 +13,13 @@ pub static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 
 const MAX_CONNECTIONS: u32 = 8;
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+/// Reads go through a memory map of the file this large, shared by every
+/// connection (the operating system's page cache), instead of a private
+/// copy per connection. Larger than today's database, so all of it fits.
+const MMAP_SIZE_BYTES: i64 = 256 * 1024 * 1024;
+/// Each connection's own page cache (SQLite's default is 2 MiB, fewer
+/// pages than one transaction list reads). Negative in the pragma = KiB.
+const CACHE_SIZE_KIB: i64 = 16 * 1024;
 
 /// The settings ARCHITECTURE.md section 5 requires on every connection.
 fn with_pragmas(options: SqliteConnectOptions) -> SqliteConnectOptions {
@@ -21,6 +28,8 @@ fn with_pragmas(options: SqliteConnectOptions) -> SqliteConnectOptions {
         .journal_mode(SqliteJournalMode::Wal)
         .busy_timeout(BUSY_TIMEOUT)
         .synchronous(SqliteSynchronous::Normal)
+        .pragma("mmap_size", MMAP_SIZE_BYTES.to_string())
+        .pragma("cache_size", (-CACHE_SIZE_KIB).to_string())
 }
 
 /// Opens (and creates if missing) the database at `url`, for example
@@ -230,6 +239,27 @@ mod tests {
         assert!(count > 0);
         assert!(backup(&pool, &path).await.is_err(), "never overwrites");
         copy.close().await;
+        pool.close().await;
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn connections_keep_hot_pages_in_memory() {
+        let dir = std::env::temp_dir().join(format!("saldo-cache-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let pool = connect(&format!("sqlite://{}", dir.join("saldo.db").display()))
+            .await
+            .unwrap();
+        let (mmap,): (i64,) = sqlx::query_as("PRAGMA mmap_size")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        let (cache,): (i64,) = sqlx::query_as("PRAGMA cache_size")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(mmap, MMAP_SIZE_BYTES);
+        assert_eq!(cache, -CACHE_SIZE_KIB);
         pool.close().await;
         std::fs::remove_dir_all(&dir).unwrap();
     }

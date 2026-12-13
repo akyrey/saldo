@@ -190,7 +190,7 @@ Balance of an account = sum of amounts where it is the destination − sum where
 
 ## 5. SQL schema
 
-SQLite with `STRICT` tables. Connection settings, applied by `saldo-app` on every connection: `foreign_keys = ON`, `journal_mode = WAL`, `busy_timeout = 5000`, `synchronous = NORMAL`.
+SQLite with `STRICT` tables. Connection settings, applied by `saldo-app` on every connection: `foreign_keys = ON`, `journal_mode = WAL`, `busy_timeout = 5000`, `synchronous = NORMAL`, `mmap_size = 268435456` (256 MiB, reads shared through the OS page cache), `cache_size = -16384` (16 MiB per connection).
 
 Conventions:
 
