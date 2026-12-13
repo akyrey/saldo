@@ -105,7 +105,7 @@ export function parseNewTransactionSearch(search: Record<string, unknown>): NewT
 }
 
 /** The filters folded behind the list's "Filters" button (search stays in view). */
-const PANEL_FILTERS = [
+export const PANEL_FILTERS = [
   "from",
   "to",
   "account_id",
@@ -120,9 +120,17 @@ const PANEL_FILTERS = [
   "has_attachments",
 ] as const;
 
-/** How many of the folded filters are set, so the button can say so while they are hidden. */
-export function activeFilterCount(value: TransactionSearch): number {
-  return PANEL_FILTERS.filter((key) => value[key] !== undefined).length;
+export type PanelFilter = (typeof PANEL_FILTERS)[number];
+
+/**
+ * How many of the folded filters among `keys` are set, so the button can say
+ * so while they are hidden.
+ */
+export function activeFilterCount(
+  value: TransactionSearch,
+  keys: readonly PanelFilter[] = PANEL_FILTERS,
+): number {
+  return keys.filter((key) => value[key] !== undefined).length;
 }
 
 /** The filters a saved view stores: the set ones, without the page. */

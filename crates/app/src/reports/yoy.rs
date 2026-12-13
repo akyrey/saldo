@@ -3,6 +3,7 @@
 use chrono::{Datelike, NaiveDate};
 use saldo_core::ratios::change_bp;
 
+use super::filter::SplitConditions;
 use super::flows::{category_rows, flow_rows};
 use super::series::{DayRow, fold};
 use super::view::{YearOverYearCurrency, YearOverYearReport, YearOverYearYear};
@@ -91,8 +92,11 @@ impl ReportService {
         let intervals = span.intervals()?;
         let mut conn = self.pool.acquire().await?;
         let rows = match &query.category {
-            None => flow_rows(&mut conn, ctx, &span).await?,
-            Some(wanted) => only_category(category_rows(&mut conn, ctx, &span).await?, wanted),
+            None => flow_rows(&mut conn, ctx, &span, &SplitConditions::default()).await?,
+            Some(wanted) => only_category(
+                category_rows(&mut conn, ctx, &span, &SplitConditions::default()).await?,
+                wanted,
+            ),
         };
         let grouped = fold(&intervals, rows)?;
         let fmt = Formatter::load(&mut conn, ctx, grouped.keys()).await?;

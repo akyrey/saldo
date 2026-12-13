@@ -6184,6 +6184,106 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "account_id",
+            "in": "query",
+            "description": "Only splits from or to this account.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "description": "A category ID, or `none` for withdrawals and deposits without one.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "budget_id",
+            "in": "query",
+            "description": "A budget ID, or `none` for withdrawals without one.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "bill_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Text in a split description or the group title.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reconciled",
+            "in": "query",
+            "description": "Only splits the bank confirmed (`true`) or not yet (`false`).",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "amount_min",
+            "in": "query",
+            "description": "Smallest split amount, a decimal string such as `\"12.50\"`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "amount_max",
+            "in": "query",
+            "description": "Largest split amount, a decimal string.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "description": "The currency of `amount_min`/`amount_max` (default: the household's\nprimary currency). Only splits in it match an amount range.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "has_attachments",
+            "in": "query",
+            "description": "Splits with (`true`) or without (`false`) an attachment.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -6260,6 +6360,106 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "account_id",
+            "in": "query",
+            "description": "Only splits from or to this account.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "description": "A category ID, or `none` for withdrawals and deposits without one.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "budget_id",
+            "in": "query",
+            "description": "A budget ID, or `none` for withdrawals without one.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "bill_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Text in a split description or the group title.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reconciled",
+            "in": "query",
+            "description": "Only splits the bank confirmed (`true`) or not yet (`false`).",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "amount_min",
+            "in": "query",
+            "description": "Smallest split amount, a decimal string such as `\"12.50\"`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "amount_max",
+            "in": "query",
+            "description": "Largest split amount, a decimal string.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "description": "The currency of `amount_min`/`amount_max` (default: the household's\nprimary currency). Only splits in it match an amount range.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "has_attachments",
+            "in": "query",
+            "description": "Splits with (`true`) or without (`false`) an attachment.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -6338,6 +6538,106 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "account_id",
+            "in": "query",
+            "description": "Only splits from or to this account.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "description": "A category ID, or `none` for withdrawals and deposits without one.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "budget_id",
+            "in": "query",
+            "description": "A budget ID, or `none` for withdrawals without one.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "bill_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Text in a split description or the group title.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reconciled",
+            "in": "query",
+            "description": "Only splits the bank confirmed (`true`) or not yet (`false`).",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "amount_min",
+            "in": "query",
+            "description": "Smallest split amount, a decimal string such as `\"12.50\"`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "amount_max",
+            "in": "query",
+            "description": "Largest split amount, a decimal string.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "description": "The currency of `amount_min`/`amount_max` (default: the household's\nprimary currency). Only splits in it match an amount range.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "has_attachments",
+            "in": "query",
+            "description": "Splits with (`true`) or without (`false`) an attachment.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -6414,6 +6714,106 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "account_id",
+            "in": "query",
+            "description": "Only splits from or to this account.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "description": "A category ID, or `none` for withdrawals and deposits without one.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "budget_id",
+            "in": "query",
+            "description": "A budget ID, or `none` for withdrawals without one.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "bill_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Text in a split description or the group title.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reconciled",
+            "in": "query",
+            "description": "Only splits the bank confirmed (`true`) or not yet (`false`).",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "amount_min",
+            "in": "query",
+            "description": "Smallest split amount, a decimal string such as `\"12.50\"`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "amount_max",
+            "in": "query",
+            "description": "Largest split amount, a decimal string.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "description": "The currency of `amount_min`/`amount_max` (default: the household's\nprimary currency). Only splits in it match an amount range.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "has_attachments",
+            "in": "query",
+            "description": "Splits with (`true`) or without (`false`) an attachment.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           }
         ],

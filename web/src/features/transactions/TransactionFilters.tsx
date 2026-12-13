@@ -15,7 +15,14 @@ import { cn } from "@/lib/utils";
 import { AccountSelect } from "./AccountSelect";
 import { KIND_LABELS } from "./editor-model";
 import { AmountFilter } from "./AmountFilter";
-import { activeFilterCount, NONE, SPLIT_KINDS, type TransactionSearch } from "./search";
+import {
+  activeFilterCount,
+  NONE,
+  PANEL_FILTERS,
+  type PanelFilter,
+  SPLIT_KINDS,
+  type TransactionSearch,
+} from "./search";
 
 interface TransactionFiltersProps {
   value: TransactionSearch;
@@ -26,6 +33,8 @@ interface TransactionFiltersProps {
   bills: readonly Bill[];
   /** Called with the changed filters; the page resets to 1. */
   onChange: (changes: Partial<TransactionSearch>) => void;
+  /** The folded filters to offer (default: all); reports leave out dates and kind. */
+  fields?: readonly PanelFilter[];
 }
 
 const orUndefined = (value: string) => (value === "" ? undefined : value);
@@ -48,10 +57,12 @@ export function TransactionFilters({
   budgets,
   bills,
   onChange,
+  fields = PANEL_FILTERS,
 }: TransactionFiltersProps) {
   const [text, setText] = useState(value.q ?? "");
   const [open, setOpen] = useState(false);
-  const active = activeFilterCount(value);
+  const active = activeFilterCount(value, fields);
+  const shows = (key: PanelFilter) => fields.includes(key);
   return (
     <div className="mb-4 rounded-lg border p-3">
       <div className="flex items-end gap-2">
@@ -98,131 +109,155 @@ export function TransactionFilters({
         hidden={!open}
         className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
       >
-        <Field id="filter-from" label="From">
-          <DatePicker
-            id="filter-from"
-            value={value.from ?? ""}
-            onChange={(value) => onChange({ from: orUndefined(value) })}
+        {shows("from") ? (
+          <Field id="filter-from" label="From">
+            <DatePicker
+              id="filter-from"
+              value={value.from ?? ""}
+              onChange={(value) => onChange({ from: orUndefined(value) })}
+            />
+          </Field>
+        ) : null}
+        {shows("to") ? (
+          <Field id="filter-to" label="To">
+            <DatePicker
+              id="filter-to"
+              value={value.to ?? ""}
+              onChange={(value) => onChange({ to: orUndefined(value) })}
+            />
+          </Field>
+        ) : null}
+        {shows("account_id") ? (
+          <Field id="filter-account" label="Account">
+            <AccountSelect
+              id="filter-account"
+              accounts={accounts}
+              label="Account"
+              placeholder="Any account"
+              clearable
+              value={value.account_id ?? ""}
+              onChange={(accountId) => onChange({ account_id: orUndefined(accountId) })}
+            />
+          </Field>
+        ) : null}
+        {shows("category_id") ? (
+          <Field id="filter-category" label="Category">
+            <Combobox
+              id="filter-category"
+              label="Category"
+              clearable
+              placeholder="Any category"
+              value={value.category_id ?? ""}
+              onChange={(categoryId) => onChange({ category_id: orUndefined(categoryId) })}
+              options={[
+                { value: NONE, label: "No category" },
+                ...categories.map((c) => ({ value: c.id, label: c.name })),
+              ]}
+            />
+          </Field>
+        ) : null}
+        {shows("tag_id") ? (
+          <Field id="filter-tag" label="Tag">
+            <Combobox
+              id="filter-tag"
+              label="Tag"
+              clearable
+              placeholder="Any tag"
+              value={value.tag_id ?? ""}
+              onChange={(tagId) => onChange({ tag_id: orUndefined(tagId) })}
+              options={tags.map((t) => ({ value: t.id, label: t.name }))}
+            />
+          </Field>
+        ) : null}
+        {shows("budget_id") ? (
+          <Field id="filter-budget" label="Budget">
+            <Combobox
+              id="filter-budget"
+              label="Budget"
+              clearable
+              placeholder="Any budget"
+              value={value.budget_id ?? ""}
+              onChange={(budgetId) => onChange({ budget_id: orUndefined(budgetId) })}
+              options={[
+                { value: NONE, label: "No budget" },
+                ...budgets.map((b) => ({ value: b.id, label: b.name })),
+              ]}
+            />
+          </Field>
+        ) : null}
+        {shows("bill_id") ? (
+          <Field id="filter-bill" label="Bill">
+            <Combobox
+              id="filter-bill"
+              label="Bill"
+              clearable
+              placeholder="Any bill"
+              value={value.bill_id ?? ""}
+              onChange={(billId) => onChange({ bill_id: orUndefined(billId) })}
+              options={bills.map((b) => ({ value: b.id, label: b.name }))}
+            />
+          </Field>
+        ) : null}
+        {shows("kind") ? (
+          <Field id="filter-kind" label="Kind">
+            <NativeSelect
+              id="filter-kind"
+              value={value.kind ?? ""}
+              onChange={(e) =>
+                onChange({ kind: SPLIT_KINDS.find((kind) => kind === e.target.value) })
+              }
+            >
+              <option value="">Any kind</option>
+              {SPLIT_KINDS.map((kind) => (
+                <option key={kind} value={kind}>
+                  {KIND_LABELS[kind]}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+        ) : null}
+        {shows("amount_min") ? (
+          <AmountFilter
+            id="filter-amount-min"
+            label="Amount from"
+            value={value.amount_min}
+            onChange={(amount_min) => onChange({ amount_min })}
           />
-        </Field>
-        <Field id="filter-to" label="To">
-          <DatePicker
-            id="filter-to"
-            value={value.to ?? ""}
-            onChange={(value) => onChange({ to: orUndefined(value) })}
+        ) : null}
+        {shows("amount_max") ? (
+          <AmountFilter
+            id="filter-amount-max"
+            label="Amount up to"
+            value={value.amount_max}
+            onChange={(amount_max) => onChange({ amount_max })}
           />
-        </Field>
-        <Field id="filter-account" label="Account">
-          <AccountSelect
-            id="filter-account"
-            accounts={accounts}
-            label="Account"
-            placeholder="Any account"
-            clearable
-            value={value.account_id ?? ""}
-            onChange={(accountId) => onChange({ account_id: orUndefined(accountId) })}
-          />
-        </Field>
-        <Field id="filter-category" label="Category">
-          <Combobox
-            id="filter-category"
-            label="Category"
-            clearable
-            placeholder="Any category"
-            value={value.category_id ?? ""}
-            onChange={(categoryId) => onChange({ category_id: orUndefined(categoryId) })}
-            options={[
-              { value: NONE, label: "No category" },
-              ...categories.map((c) => ({ value: c.id, label: c.name })),
-            ]}
-          />
-        </Field>
-        <Field id="filter-tag" label="Tag">
-          <Combobox
-            id="filter-tag"
-            label="Tag"
-            clearable
-            placeholder="Any tag"
-            value={value.tag_id ?? ""}
-            onChange={(tagId) => onChange({ tag_id: orUndefined(tagId) })}
-            options={tags.map((t) => ({ value: t.id, label: t.name }))}
-          />
-        </Field>
-        <Field id="filter-budget" label="Budget">
-          <Combobox
-            id="filter-budget"
-            label="Budget"
-            clearable
-            placeholder="Any budget"
-            value={value.budget_id ?? ""}
-            onChange={(budgetId) => onChange({ budget_id: orUndefined(budgetId) })}
-            options={[
-              { value: NONE, label: "No budget" },
-              ...budgets.map((b) => ({ value: b.id, label: b.name })),
-            ]}
-          />
-        </Field>
-        <Field id="filter-bill" label="Bill">
-          <Combobox
-            id="filter-bill"
-            label="Bill"
-            clearable
-            placeholder="Any bill"
-            value={value.bill_id ?? ""}
-            onChange={(billId) => onChange({ bill_id: orUndefined(billId) })}
-            options={bills.map((b) => ({ value: b.id, label: b.name }))}
-          />
-        </Field>
-        <Field id="filter-kind" label="Kind">
-          <NativeSelect
-            id="filter-kind"
-            value={value.kind ?? ""}
-            onChange={(e) =>
-              onChange({ kind: SPLIT_KINDS.find((kind) => kind === e.target.value) })
-            }
-          >
-            <option value="">Any kind</option>
-            {SPLIT_KINDS.map((kind) => (
-              <option key={kind} value={kind}>
-                {KIND_LABELS[kind]}
-              </option>
-            ))}
-          </NativeSelect>
-        </Field>
-        <AmountFilter
-          id="filter-amount-min"
-          label="Amount from"
-          value={value.amount_min}
-          onChange={(amount_min) => onChange({ amount_min })}
-        />
-        <AmountFilter
-          id="filter-amount-max"
-          label="Amount up to"
-          value={value.amount_max}
-          onChange={(amount_max) => onChange({ amount_max })}
-        />
-        <Field id="filter-reconciled" label="Reconciled">
-          <NativeSelect
-            id="filter-reconciled"
-            value={flagText(value.reconciled)}
-            onChange={(e) => onChange({ reconciled: flagOf(e.target.value) })}
-          >
-            <option value="">Any</option>
-            <option value="true">Reconciled</option>
-            <option value="false">Not reconciled</option>
-          </NativeSelect>
-        </Field>
-        <Field id="filter-attachments" label="Attachments">
-          <NativeSelect
-            id="filter-attachments"
-            value={flagText(value.has_attachments)}
-            onChange={(e) => onChange({ has_attachments: flagOf(e.target.value) })}
-          >
-            <option value="">Any</option>
-            <option value="true">With attachments</option>
-            <option value="false">Without attachments</option>
-          </NativeSelect>
-        </Field>
+        ) : null}
+        {shows("reconciled") ? (
+          <Field id="filter-reconciled" label="Reconciled">
+            <NativeSelect
+              id="filter-reconciled"
+              value={flagText(value.reconciled)}
+              onChange={(e) => onChange({ reconciled: flagOf(e.target.value) })}
+            >
+              <option value="">Any</option>
+              <option value="true">Reconciled</option>
+              <option value="false">Not reconciled</option>
+            </NativeSelect>
+          </Field>
+        ) : null}
+        {shows("has_attachments") ? (
+          <Field id="filter-attachments" label="Attachments">
+            <NativeSelect
+              id="filter-attachments"
+              value={flagText(value.has_attachments)}
+              onChange={(e) => onChange({ has_attachments: flagOf(e.target.value) })}
+            >
+              <option value="">Any</option>
+              <option value="true">With attachments</option>
+              <option value="false">Without attachments</option>
+            </NativeSelect>
+          </Field>
+        ) : null}
       </div>
     </div>
   );

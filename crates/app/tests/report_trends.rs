@@ -10,7 +10,7 @@ use common::*;
 use saldo_app::accounts::AccountView;
 use saldo_app::categories::NewCategory;
 use saldo_app::ctx::{HouseholdCtx, Origin};
-use saldo_app::reports::{Interval, Metric, ReportQuery, YearOverYearQuery};
+use saldo_app::reports::{Interval, Metric, ReportFilter, ReportQuery, YearOverYearQuery};
 use saldo_app::scope::Scope;
 
 const TODAY: (i32, u32, u32) = (2026, 11, 13);
@@ -121,7 +121,13 @@ async fn cash_flow_carries_the_savings_rate() {
         interval: Interval::Month,
         scope: Scope::Household,
     };
-    let report = w.test.app.reports.cash_flow(&w.ctx, &query).await.unwrap();
+    let report = w
+        .test
+        .app
+        .reports
+        .cash_flow(&w.ctx, &query, &ReportFilter::default())
+        .await
+        .unwrap();
     let eur = &report.currencies[0];
     assert_eq!(
         eur.intervals[0].savings_rate_bp, None,
@@ -293,7 +299,7 @@ async fn by_counterparty_groups_by_the_other_account() {
         .test
         .app
         .reports
-        .by_counterparty(&w.ctx, &query)
+        .by_counterparty(&w.ctx, &query, &ReportFilter::default())
         .await
         .unwrap();
     let items: Vec<_> = report.currencies[0]

@@ -9,6 +9,8 @@ import {
   netWorthRows,
   parseReportSearch,
   plotValue,
+  reportFilters,
+  takesFilters,
 } from "./report-model";
 
 describe("report search", () => {
@@ -21,6 +23,40 @@ describe("report search", () => {
     expect(parseReportSearch({ interval: "hour" }).interval).toBeUndefined();
     expect(isReportKind("cash-flow")).toBe(true);
     expect(isReportKind("pie")).toBe(false);
+  });
+
+  it("keeps the transaction filters a report takes and drops the rest", () => {
+    const search = parseReportSearch({
+      category_id: "none",
+      tag_id: "not-an-id",
+      amount_min: "12,50",
+      reconciled: "false",
+      q: "  lamp ",
+      kind: "withdrawal",
+      page: 3,
+    });
+    expect(search).toEqual({
+      category_id: "none",
+      amount_min: "12.50",
+      reconciled: false,
+      q: "lamp",
+    });
+    expect(reportFilters(search)).toEqual({
+      category_id: "none",
+      amount_min: "12.50",
+      reconciled: false,
+      q: "lamp",
+    });
+    expect(reportFilters(parseReportSearch({ from: "2026-01-01", interval: "week" }))).toEqual({});
+  });
+
+  it("offers filters only on reports that sum transactions", () => {
+    for (const kind of ["cash-flow", "savings-rate", "by-category", "by-tag", "by-counterparty"]) {
+      expect(isReportKind(kind) && takesFilters(kind)).toBe(true);
+    }
+    for (const kind of ["net-worth", "budget-vs-actual", "year-over-year", "category-averages"]) {
+      expect(isReportKind(kind) && takesFilters(kind)).toBe(false);
+    }
   });
 
   it("defaults to the twelve months up to today", () => {

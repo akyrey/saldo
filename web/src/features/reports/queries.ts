@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api, call } from "@/api/client";
 import type { components } from "@/api/schema";
-import type { Interval } from "./report-model";
+import { type Interval, type ReportFilters, reportFilters } from "./report-model";
 
 export type CashFlowReport = components["schemas"]["CashFlowReport"];
 export type NetWorthReport = components["schemas"]["NetWorthReport"];
@@ -18,9 +18,14 @@ export interface ReportParams {
 const key = (kind: string, p: ReportParams) =>
   ["reports", kind, p.from, p.to, p.interval, p.scope ?? "household"] as const;
 
-export const cashFlowQuery = (p: ReportParams) =>
+/** A report that sums transactions: its span plus the transaction filters. */
+export type FlowReportParams = ReportParams & ReportFilters;
+
+const flowKey = (kind: string, p: FlowReportParams) => [...key(kind, p), reportFilters(p)] as const;
+
+export const cashFlowQuery = (p: FlowReportParams) =>
   queryOptions({
-    queryKey: key("cash-flow", p),
+    queryKey: flowKey("cash-flow", p),
     queryFn: async () =>
       (await call(api.GET("/api/v1/reports/cash-flow", { params: { query: p } }))).data,
   });
@@ -32,16 +37,16 @@ export const netWorthQuery = (p: ReportParams) =>
       (await call(api.GET("/api/v1/reports/net-worth", { params: { query: p } }))).data,
   });
 
-export const byCategoryQuery = (p: ReportParams) =>
+export const byCategoryQuery = (p: FlowReportParams) =>
   queryOptions({
-    queryKey: key("by-category", p),
+    queryKey: flowKey("by-category", p),
     queryFn: async () =>
       (await call(api.GET("/api/v1/reports/by-category", { params: { query: p } }))).data,
   });
 
-export const byTagQuery = (p: ReportParams) =>
+export const byTagQuery = (p: FlowReportParams) =>
   queryOptions({
-    queryKey: key("by-tag", p),
+    queryKey: flowKey("by-tag", p),
     queryFn: async () =>
       (await call(api.GET("/api/v1/reports/by-tag", { params: { query: p } }))).data,
   });
@@ -69,9 +74,9 @@ export const forecastQuery = (p: ForecastParams) =>
       (await call(api.GET("/api/v1/reports/forecast", { params: { query: p } }))).data,
   });
 
-export const byCounterpartyQuery = (p: ReportParams) =>
+export const byCounterpartyQuery = (p: FlowReportParams) =>
   queryOptions({
-    queryKey: key("by-counterparty", p),
+    queryKey: flowKey("by-counterparty", p),
     queryFn: async () =>
       (await call(api.GET("/api/v1/reports/by-counterparty", { params: { query: p } }))).data,
   });

@@ -11,7 +11,7 @@ use sqlx::SqlitePool;
 use super::{Item, Month};
 use crate::ctx::HouseholdCtx;
 use crate::error::{AppError, parse_stored};
-use crate::reports::{ForecastQuery, Interval, ReportQuery, ReportService};
+use crate::reports::{ForecastQuery, Interval, ReportFilter, ReportQuery, ReportService};
 use crate::scope::Scope;
 
 pub(super) fn minor(text: &str, currency: &Currency) -> Result<i64, AppError> {
@@ -34,7 +34,9 @@ pub(super) async fn cash_flow(
         interval: Interval::Month,
         scope,
     };
-    let report = reports.cash_flow(ctx, &query).await?;
+    let report = reports
+        .cash_flow(ctx, &query, &ReportFilter::default())
+        .await?;
     let code = currency.code().to_string();
     match report.currencies.iter().find(|c| c.currency == code) {
         Some(c) => Ok((minor(&c.income, currency)?, minor(&c.expenses, currency)?)),

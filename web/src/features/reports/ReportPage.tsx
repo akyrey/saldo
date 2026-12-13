@@ -19,12 +19,16 @@ import {
   type ReportParams,
   yearOverYearQuery,
 } from "./queries";
+import { ReportFilterPanel } from "./ReportFilterPanel";
 import {
   defaultSpan,
   INTERVALS,
   isReportKind,
   REPORTS,
+  type ReportFilters,
+  reportFilters,
   type ReportKind,
+  takesFilters,
   takesSpan,
 } from "./report-model";
 import { BreakdownView, BudgetView, CashFlowView, NetWorthView } from "./ReportViews";
@@ -68,18 +72,26 @@ function TrendBody({
   return null;
 }
 
-function ReportBody({ kind, params }: { kind: ReportKind; params: ReportParams }) {
+interface ReportBodyProps {
+  kind: ReportKind;
+  params: ReportParams;
+  /** Narrow only the reports that sum transactions. */
+  filters: ReportFilters;
+}
+
+function ReportBody({ kind, params, filters }: ReportBodyProps) {
   const currencies = useQuery(currenciesQuery).data;
+  const flow = { ...params, ...filters };
   const cashFlow = useQuery({
-    ...cashFlowQuery(params),
+    ...cashFlowQuery(flow),
     enabled: kind === "cash-flow" || kind === "savings-rate",
   });
   const netWorth = useQuery({ ...netWorthQuery(params), enabled: kind === "net-worth" });
   const goals = useQuery({ ...goalsQuery, enabled: kind === "net-worth" });
-  const byCategory = useQuery({ ...byCategoryQuery(params), enabled: kind === "by-category" });
-  const byTag = useQuery({ ...byTagQuery(params), enabled: kind === "by-tag" });
+  const byCategory = useQuery({ ...byCategoryQuery(flow), enabled: kind === "by-category" });
+  const byTag = useQuery({ ...byTagQuery(flow), enabled: kind === "by-tag" });
   const byCounterparty = useQuery({
-    ...byCounterpartyQuery(params),
+    ...byCounterpartyQuery(flow),
     enabled: kind === "by-counterparty",
   });
   const budgets = useQuery({ ...budgetReportQuery(params), enabled: kind === "budget-vs-actual" });
@@ -143,7 +155,10 @@ export function ReportPage() {
     category_id: search.category_id,
     months: search.months ?? 12,
   };
+  const filters = reportFilters(search);
   const set = (changes: Partial<Pick<ReportParams, "from" | "to" | "interval">>) =>
+    void navigate({ search: (prev) => ({ ...prev, ...changes }) });
+  const setFilters = (changes: Partial<ReportFilters>) =>
     void navigate({ search: (prev) => ({ ...prev, ...changes }) });
   const setTrend = (changes: Partial<TrendParams>) =>
     void navigate({ search: (prev) => ({ ...prev, ...changes }) });
@@ -211,10 +226,18 @@ export function ReportPage() {
           </NativeSelect>
         </Field>
       </div>
+      {kind && takesFilters(kind) ? (
+        <ReportFilterPanel
+          from={params.from}
+          to={params.to}
+          value={filters}
+          onChange={setFilters}
+        />
+      ) : null}
       {trendKind ? (
         <TrendBody kind={trendKind} trend={trend} scope={scope} />
       ) : kind ? (
-        <ReportBody kind={kind} params={params} />
+        <ReportBody kind={kind} params={params} filters={filters} />
       ) : (
         <p className="text-sm text-muted-foreground">Unknown report.</p>
       )}

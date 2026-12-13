@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { ListChecks, Plus } from "lucide-react";
+import { ChartColumn, ListChecks, Plus } from "lucide-react";
 import { useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { QueryState } from "@/components/QueryState";
@@ -9,6 +9,7 @@ import { accountsQuery } from "@/features/accounts/queries";
 import { billsQuery } from "@/features/bills/queries";
 import { budgetsQuery } from "@/features/budgets/queries";
 import { categoriesQuery } from "@/features/categories/queries";
+import { reportFilters } from "@/features/reports/report-model";
 import { SavedViewChips } from "@/features/saved-views/SavedViewChips";
 import { byId } from "@/features/shared/lookup";
 import { pageCount } from "@/features/shared/pagination";
@@ -52,6 +53,15 @@ export function TransactionsPage() {
             <div className="hidden sm:block">
               <TemplatePicker />
             </div>
+            <Button size="sm" variant="outline" asChild>
+              <Link
+                to="/reports/$report"
+                params={{ report: "by-category" }}
+                search={{ from: filters.from, to: filters.to, ...reportFilters(filters) }}
+              >
+                <ChartColumn /> Report
+              </Link>
+            </Button>
             <Button
               size="sm"
               variant={selecting ? "secondary" : "outline"}

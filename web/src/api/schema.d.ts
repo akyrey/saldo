@@ -10585,6 +10585,29 @@ export interface operations {
         interval?: string;
         /** @description `household` (default), `mine` or `user:<id>`: filters by account owner. */
         scope?: string;
+        /** @description Only splits from or to this account. */
+        account_id?: string;
+        /** @description A category ID, or `none` for withdrawals and deposits without one. */
+        category_id?: string;
+        tag_id?: string;
+        /** @description A budget ID, or `none` for withdrawals without one. */
+        budget_id?: string;
+        bill_id?: string;
+        /** @description Text in a split description or the group title. */
+        q?: string;
+        /** @description Only splits the bank confirmed (`true`) or not yet (`false`). */
+        reconciled?: boolean;
+        /** @description Smallest split amount, a decimal string such as `"12.50"`. */
+        amount_min?: string;
+        /** @description Largest split amount, a decimal string. */
+        amount_max?: string;
+        /**
+         * @description The currency of `amount_min`/`amount_max` (default: the household's
+         *     primary currency). Only splits in it match an amount range.
+         */
+        currency?: string;
+        /** @description Splits with (`true`) or without (`false`) an attachment. */
+        has_attachments?: boolean;
       };
       header?: never;
       path?: never;
@@ -10621,6 +10644,29 @@ export interface operations {
         interval?: string;
         /** @description `household` (default), `mine` or `user:<id>`: filters by account owner. */
         scope?: string;
+        /** @description Only splits from or to this account. */
+        account_id?: string;
+        /** @description A category ID, or `none` for withdrawals and deposits without one. */
+        category_id?: string;
+        tag_id?: string;
+        /** @description A budget ID, or `none` for withdrawals without one. */
+        budget_id?: string;
+        bill_id?: string;
+        /** @description Text in a split description or the group title. */
+        q?: string;
+        /** @description Only splits the bank confirmed (`true`) or not yet (`false`). */
+        reconciled?: boolean;
+        /** @description Smallest split amount, a decimal string such as `"12.50"`. */
+        amount_min?: string;
+        /** @description Largest split amount, a decimal string. */
+        amount_max?: string;
+        /**
+         * @description The currency of `amount_min`/`amount_max` (default: the household's
+         *     primary currency). Only splits in it match an amount range.
+         */
+        currency?: string;
+        /** @description Splits with (`true`) or without (`false`) an attachment. */
+        has_attachments?: boolean;
       };
       header?: never;
       path?: never;
@@ -10657,6 +10703,29 @@ export interface operations {
         interval?: string;
         /** @description `household` (default), `mine` or `user:<id>`: filters by account owner. */
         scope?: string;
+        /** @description Only splits from or to this account. */
+        account_id?: string;
+        /** @description A category ID, or `none` for withdrawals and deposits without one. */
+        category_id?: string;
+        tag_id?: string;
+        /** @description A budget ID, or `none` for withdrawals without one. */
+        budget_id?: string;
+        bill_id?: string;
+        /** @description Text in a split description or the group title. */
+        q?: string;
+        /** @description Only splits the bank confirmed (`true`) or not yet (`false`). */
+        reconciled?: boolean;
+        /** @description Smallest split amount, a decimal string such as `"12.50"`. */
+        amount_min?: string;
+        /** @description Largest split amount, a decimal string. */
+        amount_max?: string;
+        /**
+         * @description The currency of `amount_min`/`amount_max` (default: the household's
+         *     primary currency). Only splits in it match an amount range.
+         */
+        currency?: string;
+        /** @description Splits with (`true`) or without (`false`) an attachment. */
+        has_attachments?: boolean;
       };
       header?: never;
       path?: never;
@@ -10693,6 +10762,29 @@ export interface operations {
         interval?: string;
         /** @description `household` (default), `mine` or `user:<id>`: filters by account owner. */
         scope?: string;
+        /** @description Only splits from or to this account. */
+        account_id?: string;
+        /** @description A category ID, or `none` for withdrawals and deposits without one. */
+        category_id?: string;
+        tag_id?: string;
+        /** @description A budget ID, or `none` for withdrawals without one. */
+        budget_id?: string;
+        bill_id?: string;
+        /** @description Text in a split description or the group title. */
+        q?: string;
+        /** @description Only splits the bank confirmed (`true`) or not yet (`false`). */
+        reconciled?: boolean;
+        /** @description Smallest split amount, a decimal string such as `"12.50"`. */
+        amount_min?: string;
+        /** @description Largest split amount, a decimal string. */
+        amount_max?: string;
+        /**
+         * @description The currency of `amount_min`/`amount_max` (default: the household's
+         *     primary currency). Only splits in it match an amount range.
+         */
+        currency?: string;
+        /** @description Splits with (`true`) or without (`false`) an attachment. */
+        has_attachments?: boolean;
       };
       header?: never;
       path?: never;

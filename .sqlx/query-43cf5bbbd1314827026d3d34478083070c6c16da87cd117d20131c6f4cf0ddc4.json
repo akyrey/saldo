@@ -1,0 +1,76 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT s.date AS \"date!\", s.currency_code AS \"currency!\", c.id AS \"key?\", c.name AS \"name?\",\n                  SUM(CASE WHEN s.kind = 'deposit' THEN s.amount_minor ELSE 0 END) AS \"income!: i64\",\n                  SUM(CASE WHEN s.kind = 'withdrawal' THEN s.amount_minor ELSE 0 END) AS \"expenses!: i64\"\n           FROM splits s LEFT JOIN categories c ON c.id = s.category_id AND c.household_id = s.household_id\n           WHERE s.household_id = ?1 AND s.date >= ?2 AND s.date <= ?3\n             AND s.kind IN ('withdrawal', 'deposit')\n             AND (?4 IS NULL OR EXISTS (SELECT 1 FROM accounts a WHERE a.household_id = s.household_id\n                   AND a.id IN (s.source_account_id, s.destination_account_id) AND a.owner_user_id = ?4))\n             AND (?5 IS NULL OR s.source_account_id = ?5 OR s.destination_account_id = ?5)\n             AND (?6 IS NULL OR s.category_id = ?6) AND (?7 = 0 OR s.category_id IS NULL)\n             AND (?8 IS NULL OR EXISTS (SELECT 1 FROM split_tags ft WHERE ft.split_id = s.id AND ft.tag_id = ?8))\n             AND (?9 IS NULL OR s.budget_id = ?9)\n             AND (?10 = 0 OR (s.budget_id IS NULL AND s.kind = 'withdrawal'))\n             AND (?11 IS NULL OR s.bill_id = ?11)\n             AND (?12 IS NULL OR s.description LIKE ?12 ESCAPE '\\' OR EXISTS (SELECT 1 FROM transaction_groups g\n                   WHERE g.household_id = s.household_id AND g.id = s.group_id AND g.title LIKE ?12 ESCAPE '\\'))\n             AND (?13 IS NULL OR s.reconciled = ?13)\n             AND (?14 IS NULL OR s.currency_code = ?14)\n             AND (?15 IS NULL OR s.amount_minor >= ?15) AND (?16 IS NULL OR s.amount_minor <= ?16)\n             AND (?17 IS NULL OR ?17 = EXISTS (SELECT 1 FROM attachments at WHERE at.household_id = s.household_id\n                   AND at.attachable_type = 'split' AND at.attachable_id = s.id))\n           GROUP BY s.date, s.currency_code, c.id",
+  "describe": {
+    "columns": [
+      {
+        "name": "date!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "splits",
+            "name": "date"
+          }
+        }
+      },
+      {
+        "name": "currency!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "splits",
+            "name": "currency_code"
+          }
+        }
+      },
+      {
+        "name": "key?",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "categories",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name?",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "categories",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "income!: i64",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "expenses!: i64",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 17
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "43cf5bbbd1314827026d3d34478083070c6c16da87cd117d20131c6f4cf0ddc4"
+}

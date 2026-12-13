@@ -3,6 +3,7 @@
 use chrono::{Datelike, Months, NaiveDate};
 use saldo_core::ratios::{change_bp, monthly_average};
 
+use super::filter::SplitConditions;
 use super::flows::category_rows;
 use super::series::fold;
 use super::view::{CategoryAverageItem, CategoryAveragesCurrency, CategoryAveragesReport};
@@ -43,7 +44,7 @@ impl ReportService {
         };
         let intervals = span.intervals()?;
         let mut conn = self.pool.acquire().await?;
-        let rows = category_rows(&mut conn, ctx, &span).await?;
+        let rows = category_rows(&mut conn, ctx, &span, &SplitConditions::default()).await?;
         let grouped = fold(&intervals, rows)?;
         let fmt = Formatter::load(&mut conn, ctx, grouped.keys()).await?;
         let mut currencies = Vec::new();

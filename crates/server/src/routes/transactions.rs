@@ -112,7 +112,10 @@ pub async fn list_transactions(
 
 /// Reads a filter that is either an ID or `none` ("has no such link"):
 /// `(Some(id), false)`, `(None, true)`, or `(None, false)` when absent.
-fn id_or_none(field: &str, text: Option<&str>) -> Result<(Option<Uuid>, bool), ApiError> {
+pub(crate) fn id_or_none(
+    field: &str,
+    text: Option<&str>,
+) -> Result<(Option<Uuid>, bool), ApiError> {
     match text.map(str::trim) {
         None | Some("") => Ok((None, false)),
         Some("none") => Ok((None, true)),

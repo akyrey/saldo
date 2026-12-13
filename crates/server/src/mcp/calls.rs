@@ -9,7 +9,7 @@ use saldo_app::categories::CategoryView;
 use saldo_app::ctx::HouseholdCtx;
 use saldo_app::error::AppError;
 use saldo_app::page::{MAX_PER_PAGE, PageRequest};
-use saldo_app::reports::{Interval, Metric, ReportQuery, YearOverYearQuery};
+use saldo_app::reports::{Interval, Metric, ReportFilter, ReportQuery, YearOverYearQuery};
 use saldo_app::scope::Scope;
 use saldo_app::tags::TagView;
 use serde::Deserialize;
@@ -59,7 +59,7 @@ pub async fn run(state: &AppState, ctx: &HouseholdCtx, name: &str, args: Value) 
                 state
                     .app
                     .reports
-                    .cash_flow(ctx, &query)
+                    .cash_flow(ctx, &query, &ReportFilter::default())
                     .await
                     .map_err(app_error)?,
             )
@@ -296,9 +296,17 @@ async fn spending_breakdown(
     };
     let reports = &state.app.reports;
     let report = match args.by.as_deref().unwrap_or("category") {
-        "category" => reports.by_category(ctx, &query).await,
-        "tag" => reports.by_tag(ctx, &query).await,
-        "counterparty" => reports.by_counterparty(ctx, &query).await,
+        "category" => {
+            reports
+                .by_category(ctx, &query, &ReportFilter::default())
+                .await
+        }
+        "tag" => reports.by_tag(ctx, &query, &ReportFilter::default()).await,
+        "counterparty" => {
+            reports
+                .by_counterparty(ctx, &query, &ReportFilter::default())
+                .await
+        }
         other => {
             return Err(format!(
                 "`by` must be category, tag or counterparty, not {other:?}"

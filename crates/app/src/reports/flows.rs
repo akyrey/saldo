@@ -5,6 +5,7 @@ use saldo_core::DateRange;
 use saldo_core::ratios::savings_rate_bp;
 use sqlx::SqliteConnection;
 
+use super::filter::{ReportFilter, SplitConditions};
 use super::series::{DayRow, Grouped, fold};
 use super::view::*;
 use super::{Formatter, ReportQuery, ReportService, minus, parse_day};
@@ -22,15 +23,18 @@ enum By {
 }
 
 impl ReportService {
-    /// Income and expenses per interval and currency.
+    /// Income and expenses per interval and currency, of the splits that
+    /// match `filter`.
     pub async fn cash_flow(
         &self,
         ctx: &HouseholdCtx,
         query: &ReportQuery,
+        filter: &ReportFilter,
     ) -> Result<CashFlowReport, AppError> {
         let intervals = query.intervals()?;
         let mut conn = self.pool.acquire().await?;
-        let rows = flow_rows(&mut conn, ctx, query).await?;
+        let only = SplitConditions::resolve(&mut conn, ctx, filter).await?;
+        let rows = flow_rows(&mut conn, ctx, query, &only).await?;
         let grouped = fold(&intervals, rows)?;
         let fmt = Formatter::load(&mut conn, ctx, grouped.keys()).await?;
         let mut currencies = Vec::new();
@@ -71,8 +75,9 @@ impl ReportService {
         &self,
         ctx: &HouseholdCtx,
         query: &ReportQuery,
+        filter: &ReportFilter,
     ) -> Result<BreakdownReport, AppError> {
-        self.breakdown(ctx, query, By::Category).await
+        self.breakdown(ctx, query, filter, By::Category).await
     }
 
     /// Income and expenses per tag; a split counts for each of its tags.
@@ -80,8 +85,9 @@ impl ReportService {
         &self,
         ctx: &HouseholdCtx,
         query: &ReportQuery,
+        filter: &ReportFilter,
     ) -> Result<BreakdownReport, AppError> {
-        self.breakdown(ctx, query, By::Tag).await
+        self.breakdown(ctx, query, filter, By::Tag).await
     }
 
     /// Expenses per expense account and income per revenue account: who the
@@ -90,22 +96,25 @@ impl ReportService {
         &self,
         ctx: &HouseholdCtx,
         query: &ReportQuery,
+        filter: &ReportFilter,
     ) -> Result<BreakdownReport, AppError> {
-        self.breakdown(ctx, query, By::Counterparty).await
+        self.breakdown(ctx, query, filter, By::Counterparty).await
     }
 
     async fn breakdown(
         &self,
         ctx: &HouseholdCtx,
         query: &ReportQuery,
+        filter: &ReportFilter,
         by: By,
     ) -> Result<BreakdownReport, AppError> {
         let intervals = query.intervals()?;
         let mut conn = self.pool.acquire().await?;
+        let only = SplitConditions::resolve(&mut conn, ctx, filter).await?;
         let rows = match by {
-            By::Category => category_rows(&mut conn, ctx, query).await?,
-            By::Tag => tag_rows(&mut conn, ctx, query).await?,
-            By::Counterparty => counterparty_rows(&mut conn, ctx, query).await?,
+            By::Category => category_rows(&mut conn, ctx, query, &only).await?,
+            By::Tag => tag_rows(&mut conn, ctx, query, &only).await?,
+            By::Counterparty => counterparty_rows(&mut conn, ctx, query, &only).await?,
         };
         let grouped = fold(&intervals, rows)?;
         let fmt = Formatter::load(&mut conn, ctx, grouped.keys()).await?;
@@ -180,14 +189,18 @@ fn day_row(
 
 // In the queries below, `?4` is the account owner of the scope (NULL for the
 // whole household): a split counts if either of its accounts is the owner's,
-// the same rule as the transaction list.
+// the same rule as the transaction list. `?5` to `?17` are the
+// `SplitConditions`, with the transaction list's rules; the four queries
+// share those lines word for word, so keep them in step.
 
 pub(super) async fn flow_rows(
     conn: &mut SqliteConnection,
     ctx: &HouseholdCtx,
     query: &ReportQuery,
+    only: &SplitConditions,
 ) -> Result<Vec<DayRow>, AppError> {
     let (household_id, owner) = (ctx.household_id.to_string(), query.scope.owner(ctx));
+    let amounts = &only.amounts;
     let (from, to) = (query.from.to_string(), query.to.to_string());
     let rows = sqlx::query!(
         r#"SELECT s.date AS "date!", s.currency_code AS "currency!",
@@ -198,11 +211,37 @@ pub(super) async fn flow_rows(
              AND s.kind IN ('withdrawal', 'deposit')
              AND (?4 IS NULL OR EXISTS (SELECT 1 FROM accounts a WHERE a.household_id = s.household_id
                    AND a.id IN (s.source_account_id, s.destination_account_id) AND a.owner_user_id = ?4))
+             AND (?5 IS NULL OR s.source_account_id = ?5 OR s.destination_account_id = ?5)
+             AND (?6 IS NULL OR s.category_id = ?6) AND (?7 = 0 OR s.category_id IS NULL)
+             AND (?8 IS NULL OR EXISTS (SELECT 1 FROM split_tags ft WHERE ft.split_id = s.id AND ft.tag_id = ?8))
+             AND (?9 IS NULL OR s.budget_id = ?9)
+             AND (?10 = 0 OR (s.budget_id IS NULL AND s.kind = 'withdrawal'))
+             AND (?11 IS NULL OR s.bill_id = ?11)
+             AND (?12 IS NULL OR s.description LIKE ?12 ESCAPE '\' OR EXISTS (SELECT 1 FROM transaction_groups g
+                   WHERE g.household_id = s.household_id AND g.id = s.group_id AND g.title LIKE ?12 ESCAPE '\'))
+             AND (?13 IS NULL OR s.reconciled = ?13)
+             AND (?14 IS NULL OR s.currency_code = ?14)
+             AND (?15 IS NULL OR s.amount_minor >= ?15) AND (?16 IS NULL OR s.amount_minor <= ?16)
+             AND (?17 IS NULL OR ?17 = EXISTS (SELECT 1 FROM attachments at WHERE at.household_id = s.household_id
+                   AND at.attachable_type = 'split' AND at.attachable_id = s.id))
            GROUP BY s.date, s.currency_code"#,
         household_id,
         from,
         to,
         owner,
+        only.account_id,
+        only.category_id,
+        only.no_category,
+        only.tag_id,
+        only.budget_id,
+        only.no_budget,
+        only.bill_id,
+        only.q,
+        only.reconciled,
+        amounts.currency,
+        amounts.min,
+        amounts.max,
+        only.has_attachments,
     )
     .fetch_all(&mut *conn)
     .await?;
@@ -215,8 +254,10 @@ pub(super) async fn category_rows(
     conn: &mut SqliteConnection,
     ctx: &HouseholdCtx,
     query: &ReportQuery,
+    only: &SplitConditions,
 ) -> Result<Vec<DayRow>, AppError> {
     let (household_id, owner) = (ctx.household_id.to_string(), query.scope.owner(ctx));
+    let amounts = &only.amounts;
     let (from, to) = (query.from.to_string(), query.to.to_string());
     let rows = sqlx::query!(
         r#"SELECT s.date AS "date!", s.currency_code AS "currency!", c.id AS "key?", c.name AS "name?",
@@ -227,11 +268,37 @@ pub(super) async fn category_rows(
              AND s.kind IN ('withdrawal', 'deposit')
              AND (?4 IS NULL OR EXISTS (SELECT 1 FROM accounts a WHERE a.household_id = s.household_id
                    AND a.id IN (s.source_account_id, s.destination_account_id) AND a.owner_user_id = ?4))
+             AND (?5 IS NULL OR s.source_account_id = ?5 OR s.destination_account_id = ?5)
+             AND (?6 IS NULL OR s.category_id = ?6) AND (?7 = 0 OR s.category_id IS NULL)
+             AND (?8 IS NULL OR EXISTS (SELECT 1 FROM split_tags ft WHERE ft.split_id = s.id AND ft.tag_id = ?8))
+             AND (?9 IS NULL OR s.budget_id = ?9)
+             AND (?10 = 0 OR (s.budget_id IS NULL AND s.kind = 'withdrawal'))
+             AND (?11 IS NULL OR s.bill_id = ?11)
+             AND (?12 IS NULL OR s.description LIKE ?12 ESCAPE '\' OR EXISTS (SELECT 1 FROM transaction_groups g
+                   WHERE g.household_id = s.household_id AND g.id = s.group_id AND g.title LIKE ?12 ESCAPE '\'))
+             AND (?13 IS NULL OR s.reconciled = ?13)
+             AND (?14 IS NULL OR s.currency_code = ?14)
+             AND (?15 IS NULL OR s.amount_minor >= ?15) AND (?16 IS NULL OR s.amount_minor <= ?16)
+             AND (?17 IS NULL OR ?17 = EXISTS (SELECT 1 FROM attachments at WHERE at.household_id = s.household_id
+                   AND at.attachable_type = 'split' AND at.attachable_id = s.id))
            GROUP BY s.date, s.currency_code, c.id"#,
         household_id,
         from,
         to,
         owner,
+        only.account_id,
+        only.category_id,
+        only.no_category,
+        only.tag_id,
+        only.budget_id,
+        only.no_budget,
+        only.bill_id,
+        only.q,
+        only.reconciled,
+        amounts.currency,
+        amounts.min,
+        amounts.max,
+        only.has_attachments,
     )
     .fetch_all(&mut *conn)
     .await?;
@@ -244,8 +311,10 @@ async fn tag_rows(
     conn: &mut SqliteConnection,
     ctx: &HouseholdCtx,
     query: &ReportQuery,
+    only: &SplitConditions,
 ) -> Result<Vec<DayRow>, AppError> {
     let (household_id, owner) = (ctx.household_id.to_string(), query.scope.owner(ctx));
+    let amounts = &only.amounts;
     let (from, to) = (query.from.to_string(), query.to.to_string());
     let rows = sqlx::query!(
         r#"SELECT s.date AS "date!", s.currency_code AS "currency!", t.id AS "key?", t.name AS "name?",
@@ -258,11 +327,37 @@ async fn tag_rows(
              AND s.kind IN ('withdrawal', 'deposit')
              AND (?4 IS NULL OR EXISTS (SELECT 1 FROM accounts a WHERE a.household_id = s.household_id
                    AND a.id IN (s.source_account_id, s.destination_account_id) AND a.owner_user_id = ?4))
+             AND (?5 IS NULL OR s.source_account_id = ?5 OR s.destination_account_id = ?5)
+             AND (?6 IS NULL OR s.category_id = ?6) AND (?7 = 0 OR s.category_id IS NULL)
+             AND (?8 IS NULL OR EXISTS (SELECT 1 FROM split_tags ft WHERE ft.split_id = s.id AND ft.tag_id = ?8))
+             AND (?9 IS NULL OR s.budget_id = ?9)
+             AND (?10 = 0 OR (s.budget_id IS NULL AND s.kind = 'withdrawal'))
+             AND (?11 IS NULL OR s.bill_id = ?11)
+             AND (?12 IS NULL OR s.description LIKE ?12 ESCAPE '\' OR EXISTS (SELECT 1 FROM transaction_groups g
+                   WHERE g.household_id = s.household_id AND g.id = s.group_id AND g.title LIKE ?12 ESCAPE '\'))
+             AND (?13 IS NULL OR s.reconciled = ?13)
+             AND (?14 IS NULL OR s.currency_code = ?14)
+             AND (?15 IS NULL OR s.amount_minor >= ?15) AND (?16 IS NULL OR s.amount_minor <= ?16)
+             AND (?17 IS NULL OR ?17 = EXISTS (SELECT 1 FROM attachments at WHERE at.household_id = s.household_id
+                   AND at.attachable_type = 'split' AND at.attachable_id = s.id))
            GROUP BY s.date, s.currency_code, t.id"#,
         household_id,
         from,
         to,
         owner,
+        only.account_id,
+        only.category_id,
+        only.no_category,
+        only.tag_id,
+        only.budget_id,
+        only.no_budget,
+        only.bill_id,
+        only.q,
+        only.reconciled,
+        amounts.currency,
+        amounts.min,
+        amounts.max,
+        only.has_attachments,
     )
     .fetch_all(&mut *conn)
     .await?;
@@ -275,8 +370,10 @@ async fn counterparty_rows(
     conn: &mut SqliteConnection,
     ctx: &HouseholdCtx,
     query: &ReportQuery,
+    only: &SplitConditions,
 ) -> Result<Vec<DayRow>, AppError> {
     let (household_id, owner) = (ctx.household_id.to_string(), query.scope.owner(ctx));
+    let amounts = &only.amounts;
     let (from, to) = (query.from.to_string(), query.to.to_string());
     // A withdrawal's destination is the expense account; a deposit's source
     // is the revenue account.
@@ -291,11 +388,37 @@ async fn counterparty_rows(
              AND s.kind IN ('withdrawal', 'deposit')
              AND (?4 IS NULL OR EXISTS (SELECT 1 FROM accounts o WHERE o.household_id = s.household_id
                    AND o.id IN (s.source_account_id, s.destination_account_id) AND o.owner_user_id = ?4))
+             AND (?5 IS NULL OR s.source_account_id = ?5 OR s.destination_account_id = ?5)
+             AND (?6 IS NULL OR s.category_id = ?6) AND (?7 = 0 OR s.category_id IS NULL)
+             AND (?8 IS NULL OR EXISTS (SELECT 1 FROM split_tags ft WHERE ft.split_id = s.id AND ft.tag_id = ?8))
+             AND (?9 IS NULL OR s.budget_id = ?9)
+             AND (?10 = 0 OR (s.budget_id IS NULL AND s.kind = 'withdrawal'))
+             AND (?11 IS NULL OR s.bill_id = ?11)
+             AND (?12 IS NULL OR s.description LIKE ?12 ESCAPE '\' OR EXISTS (SELECT 1 FROM transaction_groups g
+                   WHERE g.household_id = s.household_id AND g.id = s.group_id AND g.title LIKE ?12 ESCAPE '\'))
+             AND (?13 IS NULL OR s.reconciled = ?13)
+             AND (?14 IS NULL OR s.currency_code = ?14)
+             AND (?15 IS NULL OR s.amount_minor >= ?15) AND (?16 IS NULL OR s.amount_minor <= ?16)
+             AND (?17 IS NULL OR ?17 = EXISTS (SELECT 1 FROM attachments at WHERE at.household_id = s.household_id
+                   AND at.attachable_type = 'split' AND at.attachable_id = s.id))
            GROUP BY s.date, s.currency_code, a.id"#,
         household_id,
         from,
         to,
         owner,
+        only.account_id,
+        only.category_id,
+        only.no_category,
+        only.tag_id,
+        only.budget_id,
+        only.no_budget,
+        only.bill_id,
+        only.q,
+        only.reconciled,
+        amounts.currency,
+        amounts.min,
+        amounts.max,
+        only.has_attachments,
     )
     .fetch_all(&mut *conn)
     .await?;

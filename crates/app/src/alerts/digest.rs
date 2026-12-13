@@ -12,7 +12,7 @@ use super::budgets::BudgetOver;
 use crate::ctx::HouseholdCtx;
 use crate::currencies;
 use crate::error::AppError;
-use crate::reports::{Interval, ReportQuery, ReportService};
+use crate::reports::{Interval, ReportFilter, ReportQuery, ReportService};
 use crate::scope::Scope;
 
 /// How many categories the digest names.
@@ -35,13 +35,17 @@ pub(super) async fn condition(
         interval: Interval::Week,
         scope: Scope::Household,
     };
-    let flow = reports.cash_flow(ctx, &query).await?;
+    let flow = reports
+        .cash_flow(ctx, &query, &ReportFilter::default())
+        .await?;
     let currencies: Vec<Value> = flow
         .currencies
         .iter()
         .map(|c| json!({ "currency": c.currency, "income": c.income, "expenses": c.expenses }))
         .collect();
-    let categories = reports.by_category(ctx, &query).await?;
+    let categories = reports
+        .by_category(ctx, &query, &ReportFilter::default())
+        .await?;
     let top: Vec<Value> = categories
         .currencies
         .iter()

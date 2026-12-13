@@ -9,11 +9,11 @@ use saldo_app::budgets::{NewBudget, NewBudgetLimit};
 use saldo_app::categories::NewCategory;
 use saldo_app::ctx::{HouseholdCtx, Origin};
 use saldo_app::error::AppError;
-use saldo_app::reports::{Interval, ReportQuery};
+use saldo_app::reports::{Interval, ReportFilter, ReportQuery};
 use saldo_app::scope::Scope;
 use saldo_app::tags::NewTag;
 use saldo_app::transactions::SplitInput;
-use saldo_core::{BudgetId, CategoryId, TagId, UserId};
+use saldo_core::{AccountId, BudgetId, CategoryId, TagId, UserId};
 
 fn day(m: u32, d: u32) -> NaiveDate {
     NaiveDate::from_ymd_opt(2026, m, d).unwrap()
@@ -72,7 +72,9 @@ fn on(mut s: SplitInput, m: u32) -> SplitInput {
 
 struct Ledger {
     food: CategoryId,
+    trip: TagId,
     budget: BudgetId,
+    card: AccountId,
     member: UserId,
 }
 
@@ -172,7 +174,9 @@ async fn ledger(test: &TestApp, ctx: &HouseholdCtx) -> Ledger {
     }
     Ledger {
         food,
+        trip,
         budget,
+        card: account_id(&card),
         member,
     }
 }
@@ -191,6 +195,7 @@ async fn cash_flow_totals_match_an_independent_query() {
         .cash_flow(
             ctx,
             &query(day(11, 1), day(11, 30), Interval::Month, Scope::Household),
+            &ReportFilter::default(),
         )
         .await
         .unwrap();
@@ -225,6 +230,7 @@ async fn cash_flow_totals_match_an_independent_query() {
         .cash_flow(
             ctx,
             &query(day(11, 1), day(11, 30), Interval::Week, Scope::Household),
+            &ReportFilter::default(),
         )
         .await
         .unwrap();
@@ -257,6 +263,7 @@ async fn scope_counts_only_the_members_accounts() {
                 Interval::Month,
                 Scope::User(ledger.member),
             ),
+            &ReportFilter::default(),
         )
         .await
         .unwrap();
@@ -277,7 +284,12 @@ async fn categories_tags_and_budgets_break_spending_down() {
     let ledger = ledger(&test, ctx).await;
     let nov = query(day(11, 1), day(11, 30), Interval::Month, Scope::Household);
 
-    let by_category = test.app.reports.by_category(ctx, &nov).await.unwrap();
+    let by_category = test
+        .app
+        .reports
+        .by_category(ctx, &nov, &ReportFilter::default())
+        .await
+        .unwrap();
     let eur = &by_category.currencies[0];
     let food = eur
         .items
@@ -293,7 +305,12 @@ async fn categories_tags_and_budgets_break_spending_down() {
     assert_eq!(none.income, "2500.00");
     assert_eq!(eur.items[0].expenses, "59.75", "largest expenses first");
 
-    let by_tag = test.app.reports.by_tag(ctx, &nov).await.unwrap();
+    let by_tag = test
+        .app
+        .reports
+        .by_tag(ctx, &nov, &ReportFilter::default())
+        .await
+        .unwrap();
     let tagged: Vec<_> = by_tag
         .currencies
         .iter()
@@ -446,4 +463,193 @@ async fn net_worth_matches_account_balances() {
         test.app.reports.net_worth(ctx, &bad).await,
         Err(AppError::Invalid { .. })
     ));
+}
+
+/// November's cash flow as `(currency, income, expenses)` under `filter`.
+async fn filtered_flow(
+    test: &TestApp,
+    ctx: &HouseholdCtx,
+    filter: &ReportFilter,
+) -> Result<Vec<(String, String, String)>, AppError> {
+    let nov = query(day(11, 1), day(11, 30), Interval::Month, Scope::Household);
+    let report = test.app.reports.cash_flow(ctx, &nov, filter).await?;
+    Ok(report
+        .currencies
+        .into_iter()
+        .map(|c| (c.currency, c.income, c.expenses))
+        .collect())
+}
+
+fn row(currency: &str, income: &str, expenses: &str) -> (String, String, String) {
+    (currency.into(), income.into(), expenses.into())
+}
+
+#[tokio::test]
+async fn filters_narrow_cash_flow_like_the_transaction_list() {
+    let (test, setup) = with_household().await;
+    let ctx = &setup.ctx;
+    let ledger = ledger(&test, ctx).await;
+    let flow = |filter: ReportFilter| {
+        let test = &test;
+        async move { filtered_flow(test, ctx, &filter).await.unwrap() }
+    };
+
+    let by_account = flow(ReportFilter {
+        account_id: Some(ledger.card),
+        ..ReportFilter::default()
+    })
+    .await;
+    assert_eq!(by_account, [row("EUR", "0.00", "17.25")]);
+
+    let by_tag = flow(ReportFilter {
+        tag_id: Some(ledger.trip),
+        ..ReportFilter::default()
+    })
+    .await;
+    assert_eq!(
+        by_tag,
+        [row("EUR", "0.00", "42.50"), row("USD", "0.00", "10.00")]
+    );
+
+    let by_budget = flow(ReportFilter {
+        budget_id: Some(ledger.budget),
+        ..ReportFilter::default()
+    })
+    .await;
+    assert_eq!(by_budget, [row("EUR", "0.00", "42.50")]);
+
+    // "No category" means withdrawals and deposits without one.
+    let uncategorised = flow(ReportFilter {
+        no_category: true,
+        ..ReportFilter::default()
+    })
+    .await;
+    assert_eq!(
+        uncategorised,
+        [row("EUR", "2500.00", "0.00"), row("USD", "50.00", "10.00")]
+    );
+
+    // "No budget" means withdrawals without one: deposits never take one.
+    let unbudgeted = flow(ReportFilter {
+        no_budget: true,
+        ..ReportFilter::default()
+    })
+    .await;
+    assert_eq!(
+        unbudgeted,
+        [row("EUR", "0.00", "17.25"), row("USD", "0.00", "10.00")]
+    );
+
+    let searched = flow(ReportFilter {
+        q: Some("card to".into()),
+        ..ReportFilter::default()
+    })
+    .await;
+    assert_eq!(searched, [row("EUR", "0.00", "17.25")]);
+
+    let unreconciled = flow(ReportFilter {
+        reconciled: Some(true),
+        ..ReportFilter::default()
+    })
+    .await;
+    assert!(
+        unreconciled.is_empty(),
+        "nothing in the ledger is reconciled"
+    );
+}
+
+#[tokio::test]
+async fn an_amount_range_counts_only_splits_in_its_currency() {
+    let (test, setup) = with_household().await;
+    let ctx = &setup.ctx;
+    ledger(&test, ctx).await;
+
+    let large = ReportFilter {
+        amount_min: Some("20".into()),
+        ..ReportFilter::default()
+    };
+    assert_eq!(
+        filtered_flow(&test, ctx, &large).await.unwrap(),
+        [row("EUR", "2500.00", "42.50")]
+    );
+
+    let usd = ReportFilter {
+        amount_max: Some("20".into()),
+        currency: Some("USD".into()),
+        ..ReportFilter::default()
+    };
+    assert_eq!(
+        filtered_flow(&test, ctx, &usd).await.unwrap(),
+        [row("USD", "0.00", "10.00")]
+    );
+
+    let reversed = ReportFilter {
+        amount_min: Some("50".into()),
+        amount_max: Some("10".into()),
+        ..ReportFilter::default()
+    };
+    let error = filtered_flow(&test, ctx, &reversed).await.unwrap_err();
+    assert!(
+        matches!(error, AppError::Invalid { ref field, .. } if field == "amount_min"),
+        "{error:?}"
+    );
+}
+
+#[tokio::test]
+async fn breakdowns_take_the_same_filters() {
+    let (test, setup) = with_household().await;
+    let ctx = &setup.ctx;
+    let ledger = ledger(&test, ctx).await;
+    let nov = query(day(11, 1), day(11, 30), Interval::Month, Scope::Household);
+    let card_only = ReportFilter {
+        account_id: Some(ledger.card),
+        ..ReportFilter::default()
+    };
+    let names = |report: saldo_app::reports::BreakdownReport| -> Vec<(Option<String>, String)> {
+        report
+            .currencies
+            .into_iter()
+            .flat_map(|c| c.items)
+            .map(|i| (i.name, i.expenses))
+            .collect()
+    };
+
+    let by_category = test.app.reports.by_category(ctx, &nov, &card_only).await;
+    assert_eq!(
+        names(by_category.unwrap()),
+        [(Some("Food".into()), "17.25".into())]
+    );
+
+    let trip_only = ReportFilter {
+        tag_id: Some(ledger.trip),
+        ..ReportFilter::default()
+    };
+    let by_payee = test
+        .app
+        .reports
+        .by_counterparty(ctx, &nov, &trip_only)
+        .await;
+    assert_eq!(
+        names(by_payee.unwrap()),
+        [
+            (Some("Groceries".into()), "42.50".into()),
+            (Some("US shop".into()), "10.00".into())
+        ]
+    );
+
+    let food_only = ReportFilter {
+        category_id: Some(ledger.food),
+        ..ReportFilter::default()
+    };
+    let by_tag = test.app.reports.by_tag(ctx, &nov, &food_only).await;
+    let mut tags = names(by_tag.unwrap());
+    tags.sort();
+    assert_eq!(
+        tags,
+        [
+            (None, "17.25".into()),
+            (Some("trip".into()), "42.50".into())
+        ],
+        "the untagged card split and the tagged shop split"
+    );
 }

@@ -2,7 +2,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { CURRENCIES, fakeApi, list, ME, MEMBERS } from "@/test/fake-api";
+import { accountRoutes, CURRENCIES, fakeApi, list, ME, MEMBERS } from "@/test/fake-api";
 import { renderApp } from "@/test/render-app";
 
 // Recharts measures its container; jsdom has no layout, so give it a size.
@@ -125,8 +125,14 @@ function api() {
     "GET /api/v1/reports/cash-flow": CASH_FLOW,
     "GET /api/v1/reports/net-worth": NET_WORTH,
     "GET /api/v1/reports/by-category": BY_CATEGORY,
+    "GET /api/v1/categories": list([{ id: CATEGORY_ID, name: "Food" }]),
+    "GET /api/v1/tags": list([]),
+    "GET /api/v1/budgets": list([]),
+    "GET /api/v1/bills": list([]),
   });
 }
+
+const CATEGORY_ID = "0190f5c3-7a2b-7c00-8000-0000000000c1";
 
 describe("reports", () => {
   it("shows net worth, cash flow and this month's categories on the dashboard", async () => {
@@ -247,5 +253,63 @@ describe("reports", () => {
     expect(screen.queryByLabelText("Interval")).not.toBeVisible();
     const request = seen.find((r) => r.url.includes("year-over-year"));
     expect(new URL(request?.url ?? "").searchParams.get("years")).toBe("2");
+  });
+
+  it("sends the filters in the URL with the report and changes them from the panel", async () => {
+    const seen = api();
+    const user = userEvent.setup();
+    renderApp("/reports/cash-flow?from=2026-11-01&to=2026-11-30&q=lamp&amount_min=20");
+    expect(await screen.findByTestId("net-EUR")).toHaveTextContent("2,440.25");
+    const lastQuery = () =>
+      new URL(seen.filter((r) => r.url.includes("cash-flow")).at(-1)?.url ?? "").searchParams;
+    expect(Object.fromEntries(lastQuery())).toMatchObject({ q: "lamp", amount_min: "20" });
+
+    const toggle = screen.getByRole("button", { name: /Filters/ });
+    expect(toggle).toHaveTextContent("1 active");
+    await user.click(toggle);
+    expect(screen.queryByLabelText("Kind")).toBeNull();
+    expect(screen.queryByLabelText("From", { selector: "#filter-from" })).toBeNull();
+    await user.click(screen.getByLabelText("Reconciled"));
+    await user.selectOptions(screen.getByLabelText("Reconciled"), "false");
+    await waitFor(() => expect(lastQuery().get("reconciled")).toBe("false"));
+    expect(lastQuery().get("q")).toBe("lamp");
+
+    const transactions = screen.getByRole("link", { name: "Show transactions" });
+    const target = new URL(transactions.getAttribute("href") ?? "", "http://x").searchParams;
+    expect(Object.fromEntries(target)).toMatchObject({
+      from: "2026-11-01",
+      to: "2026-11-30",
+      q: "lamp",
+      reconciled: "false",
+    });
+  });
+
+  it("keeps the filters out of reports that do not sum transactions", async () => {
+    const seen = api();
+    renderApp(`/reports/net-worth?from=2026-11-01&to=2026-11-30&category_id=${CATEGORY_ID}`);
+    expect(await screen.findByText(/2,540.25/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Filters/ })).toBeNull();
+    const request = seen.find((r) => r.url.includes("net-worth"));
+    expect(new URL(request?.url ?? "").searchParams.has("category_id")).toBe(false);
+  });
+
+  it("opens the transaction list's filters as a report", async () => {
+    fakeApi({
+      "GET /api/v1/auth/me": ME,
+      "GET /api/v1/household/members": MEMBERS,
+      "GET /api/v1/currencies": CURRENCIES,
+      ...accountRoutes([], []),
+      "GET /api/v1/categories": list([]),
+      "GET /api/v1/tags": list([]),
+      "GET /api/v1/budgets": list([]),
+      "GET /api/v1/bills": list([]),
+      "GET /api/v1/transactions": list([]),
+      "GET /api/v1/saved-views": { data: [] },
+    });
+    renderApp("/transactions?from=2026-11-01&q=lamp&kind=withdrawal&page=2");
+    const link = await screen.findByRole("link", { name: "Report" });
+    const href = new URL(link.getAttribute("href") ?? "", "http://x");
+    expect(href.pathname).toBe("/reports/by-category");
+    expect(Object.fromEntries(href.searchParams)).toEqual({ from: "2026-11-01", q: "lamp" });
   });
 });

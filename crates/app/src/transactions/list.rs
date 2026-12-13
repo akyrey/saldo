@@ -1,15 +1,15 @@
 //! Listing transaction groups with filters (`GET /transactions`).
 
 use chrono::NaiveDate;
-use saldo_core::{AccountId, BillId, BudgetId, CategoryId, Money, TagId};
+use saldo_core::{AccountId, BillId, BudgetId, CategoryId, TagId};
 use sqlx::SqliteConnection;
 
 use super::{KINDS, TransactionGroupView, TransactionService, view};
+use crate::amount_range::{self, AmountRange};
 use crate::ctx::HouseholdCtx;
 use crate::error::AppError;
 use crate::page::{Page, PageRequest};
 use crate::scope::Scope;
-use crate::{currencies, identity};
 
 /// Filters for listing groups; a group matches if any split matches.
 #[derive(Debug, Clone, Default)]
@@ -40,14 +40,6 @@ pub struct TransactionFilter {
     /// Splits with (`true`) or without (`false`) an attachment.
     pub has_attachments: Option<bool>,
     pub scope: Scope,
-}
-
-/// An amount range in minor units of one currency.
-#[derive(Debug, Default)]
-struct AmountRange {
-    currency: Option<String>,
-    min: Option<i64>,
-    max: Option<i64>,
 }
 
 /// Filters for [`list_ids`] in their stored form; `None` means "any".
@@ -83,7 +75,14 @@ impl TransactionService {
     ) -> Result<Page<TransactionGroupView>, AppError> {
         check_kind(filter.kind.as_deref())?;
         let mut conn = self.pool.acquire().await?;
-        let amounts = amount_range(&mut conn, ctx, filter).await?;
+        let amounts = amount_range::parse(
+            &mut conn,
+            ctx,
+            filter.amount_min.as_deref(),
+            filter.amount_max.as_deref(),
+            filter.currency.as_deref(),
+        )
+        .await?;
         let repo_filter = ListFilter {
             from: filter.from.map(|d| d.to_string()),
             to: filter.to.map(|d| d.to_string()),
@@ -118,49 +117,6 @@ fn check_kind(kind: Option<&str>) -> Result<(), AppError> {
         )),
         _ => Ok(()),
     }
-}
-
-/// Parses the amount range in its currency; an empty range needs no lookup.
-async fn amount_range(
-    conn: &mut SqliteConnection,
-    ctx: &HouseholdCtx,
-    filter: &TransactionFilter,
-) -> Result<AmountRange, AppError> {
-    let blank = |text: &Option<String>| text.as_deref().is_none_or(|t| t.trim().is_empty());
-    if blank(&filter.amount_min) && blank(&filter.amount_max) {
-        return Ok(AmountRange::default());
-    }
-    let code = match filter.currency.as_deref().map(str::trim) {
-        Some(code) if !code.is_empty() => code.to_string(),
-        _ => identity::primary_currency(&mut *conn, ctx).await?,
-    };
-    let currency = currencies::find(&mut *conn, &code, "currency").await?;
-    let parse = |field: &str, text: &Option<String>| -> Result<Option<i64>, AppError> {
-        let Some(text) = text.as_deref().map(str::trim).filter(|t| !t.is_empty()) else {
-            return Ok(None);
-        };
-        let money = Money::parse_decimal(text, &currency)
-            .map_err(|e| AppError::invalid(field, e.to_string()))?;
-        if money.minor() < 0 {
-            return Err(AppError::invalid(field, "must not be negative"));
-        }
-        Ok(Some(money.minor()))
-    };
-    let min = parse("amount_min", &filter.amount_min)?;
-    let max = parse("amount_max", &filter.amount_max)?;
-    if let (Some(low), Some(high)) = (min, max)
-        && low > high
-    {
-        return Err(AppError::invalid(
-            "amount_min",
-            "must not be greater than amount_max",
-        ));
-    }
-    Ok(AmountRange {
-        currency: Some(code),
-        min,
-        max,
-    })
 }
 
 /// IDs of the groups with at least one matching split, newest split date

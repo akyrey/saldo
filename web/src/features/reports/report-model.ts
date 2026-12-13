@@ -2,6 +2,11 @@
 import { toMinor } from "@/api/money";
 import type { components } from "@/api/schema";
 import { monthOf, shiftMonth } from "@/features/budgets/budget-model";
+import {
+  type PanelFilter,
+  parseTransactionSearch,
+  type TransactionSearch,
+} from "@/features/transactions/search";
 
 export type Interval = "day" | "week" | "month" | "year";
 export const INTERVALS: readonly Interval[] = ["day", "week", "month", "year"];
@@ -42,20 +47,63 @@ export function isReportKind(value: string): value is ReportKind {
   return REPORTS.some((r) => r.kind === value);
 }
 
-export interface ReportSearch {
+/** Reports that sum transactions, and so take the transaction list's filters. */
+const FILTERED_REPORTS: readonly ReportKind[] = [
+  "cash-flow",
+  "savings-rate",
+  "by-category",
+  "by-tag",
+  "by-counterparty",
+];
+
+export function takesFilters(kind: ReportKind): boolean {
+  return FILTERED_REPORTS.includes(kind);
+}
+
+/**
+ * The transaction filters a report takes: all of the list's folded filters
+ * but the dates (the report has its own span) and the kind (income and
+ * expenses are already apart). Search text (`q`) comes on top.
+ */
+export const REPORT_FILTERS = [
+  "account_id",
+  "category_id",
+  "tag_id",
+  "budget_id",
+  "bill_id",
+  "reconciled",
+  "amount_min",
+  "amount_max",
+  "has_attachments",
+] as const satisfies readonly PanelFilter[];
+
+type ReportFilterKey = (typeof REPORT_FILTERS)[number] | "q";
+export type ReportFilters = Pick<TransactionSearch, ReportFilterKey>;
+
+export interface ReportSearch extends ReportFilters {
   from?: string;
   to?: string;
   interval?: Interval;
 }
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** The filters set in `search`, without the unset ones (stable for query keys). */
+export function reportFilters(search: ReportFilters): ReportFilters {
+  const set: ReportFilters = {};
+  for (const key of [...REPORT_FILTERS, "q"] as const) {
+    const value = search[key];
+    if (value !== undefined) Object.assign(set, { [key]: value });
+  }
+  return set;
+}
 
-/** Keeps only valid `from`, `to` (ISO dates) and `interval` from a URL. */
+/**
+ * Keeps only valid `from`, `to` (ISO dates), `interval` and transaction
+ * filters from a URL, read with the transaction list's own rules.
+ */
 export function parseReportSearch(search: Record<string, unknown>): ReportSearch {
-  const date = (value: unknown) =>
-    typeof value === "string" && ISO_DATE.test(value) ? value : undefined;
+  const parsed = parseTransactionSearch(search);
   const interval = INTERVALS.find((i) => i === search.interval);
-  return { from: date(search.from), to: date(search.to), interval };
+  return { from: parsed.from, to: parsed.to, interval, ...reportFilters(parsed) };
 }
 
 /** The span shown when the URL names none: the twelve months up to `today`. */

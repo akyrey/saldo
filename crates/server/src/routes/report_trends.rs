@@ -14,7 +14,7 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 use uuid::Uuid;
 
-use super::reports::ReportParams;
+use super::reports::FlowReportParams;
 use super::scope;
 use crate::auth::Auth;
 use crate::envelope::Data;
@@ -64,17 +64,17 @@ pub async fn safe_to_spend(
 }
 
 /// Expenses per expense account and income per revenue account.
-#[utoipa::path(get, path = "/reports/by-counterparty", tag = "reports", params(ReportParams),
+#[utoipa::path(get, path = "/reports/by-counterparty", tag = "reports", params(FlowReportParams),
     responses((status = 200, body = Data<BreakdownReport>), (status = 422, body = ErrorEnvelope)), security(("bearer" = []), ("cookie" = [])))]
 pub async fn by_counterparty(
     State(state): State<AppState>,
     Auth(auth): Auth,
-    ApiQuery(params): ApiQuery<ReportParams>,
+    ApiQuery(params): ApiQuery<FlowReportParams>,
 ) -> Result<Json<Data<BreakdownReport>>, ApiError> {
     let report = state
         .app
         .reports
-        .by_counterparty(&auth.ctx, &params.query()?)
+        .by_counterparty(&auth.ctx, &params.query()?, &params.filter()?)
         .await?;
     Ok(Json(Data::new(report)))
 }

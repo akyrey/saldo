@@ -8,6 +8,7 @@
 
 mod averages;
 mod budgets;
+mod filter;
 mod flows;
 mod forecast;
 mod forecast_sources;
@@ -28,6 +29,7 @@ use crate::scope::Scope;
 use crate::{currencies, identity};
 
 pub use averages::{DEFAULT_AVERAGE_MONTHS, MAX_AVERAGE_MONTHS, MIN_AVERAGE_MONTHS};
+pub use filter::ReportFilter;
 pub use forecast::{
     ForecastCurrency, ForecastItem, ForecastPoint, ForecastQuery, ForecastReport,
     MAX_FORECAST_MONTHS,
