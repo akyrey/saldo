@@ -7781,7 +7781,7 @@
           {
             "name": "page",
             "in": "query",
-            "description": "The list page; only `transactions` for now (the default).",
+            "description": "The page: `transactions` (the default) or `reports`.",
             "required": false,
             "schema": {
               "type": "string"

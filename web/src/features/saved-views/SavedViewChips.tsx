@@ -5,44 +5,54 @@ import { errorMessage } from "@/api/errors";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  NONE,
-  parseTransactionSearch,
-  sameFilters,
-  type TransactionSearch,
-  viewFilters,
-} from "@/features/transactions/search";
 import { cn } from "@/lib/utils";
 import {
   createSavedView,
   deleteSavedView,
   type SavedView,
+  type SavedViewPage,
+  sameStored,
   savedViewsQuery,
+  type StoredFilters,
   updateSavedView,
 } from "./queries";
 
-/** The fixed first chip: withdrawals and deposits still waiting for a category. */
-const UNCATEGORISED: TransactionSearch = { category_id: NONE };
+/** A fixed chip before the saved ones, such as the transaction list's "Uncategorised". */
+export interface PresetView {
+  label: string;
+  filters: StoredFilters;
+}
 
 interface SavedViewChipsProps {
-  filters: TransactionSearch;
-  /** Replaces every filter with these (the scope stays); `{}` clears them. */
-  onApply: (filters: TransactionSearch) => void;
+  page: SavedViewPage;
+  /** The settings on screen, in stored form. */
+  current: StoredFilters;
+  /** A stored view read back with the page's own rules, so stale keys drop out. */
+  normalize: (raw: Record<string, unknown>) => StoredFilters;
+  /** Replaces every setting with these (the scope stays); `{}` clears them. */
+  onApply: (filters: StoredFilters) => void;
+  presets?: readonly PresetView[];
 }
 
 type Editing = { mode: "new" } | { mode: "rename"; view: SavedView } | null;
 
-/** Chips above the transaction list: one click restores a saved set of filters. */
-export function SavedViewChips({ filters, onApply }: SavedViewChipsProps) {
+/** Chips above a page: one click restores a saved set of settings. */
+export function SavedViewChips({
+  page,
+  current,
+  normalize,
+  onApply,
+  presets = [],
+}: SavedViewChipsProps) {
   const client = useQueryClient();
-  const views = useQuery(savedViewsQuery);
+  const views = useQuery(savedViewsQuery(page));
   const [editing, setEditing] = useState<Editing>(null);
   const [name, setName] = useState("");
-  const refresh = () => client.invalidateQueries({ queryKey: ["saved-views"] });
+  const refresh = () => client.invalidateQueries({ queryKey: ["saved-views", page] });
   const save = useMutation({
     mutationFn: async (input: { name: string; editing: NonNullable<Editing> }) =>
       input.editing.mode === "new"
-        ? createSavedView(input.name, viewFilters(filters))
+        ? createSavedView(page, input.name, current)
         : updateSavedView(input.editing.view.id, { name: input.name }),
     onSuccess: async () => {
       setEditing(null);
@@ -50,18 +60,17 @@ export function SavedViewChips({ filters, onApply }: SavedViewChipsProps) {
     },
   });
   const update = useMutation({
-    mutationFn: (view: SavedView) => updateSavedView(view.id, { filters: viewFilters(filters) }),
+    mutationFn: (view: SavedView) => updateSavedView(view.id, { filters: current }),
     onSuccess: refresh,
   });
   const remove = useMutation({ mutationFn: deleteSavedView, onSuccess: refresh });
   const error = save.error ?? update.error ?? remove.error;
 
   const list = views.data ?? [];
-  const active = list.find((v) => sameFilters(parseTransactionSearch(v.filters), filters));
-  const hasFilters = Object.keys(viewFilters(filters)).length > 0;
-  // Clicking the chip that is already active toggles it off and clears the filters.
-  const toggle = (isActive: boolean, next: TransactionSearch) => onApply(isActive ? {} : next);
-  const uncategorisedActive = sameFilters(UNCATEGORISED, filters);
+  const active = list.find((v) => sameStored(normalize(v.filters), current));
+  const hasFilters = Object.keys(current).length > 0;
+  // Clicking the chip that is already active toggles it off and clears the settings.
+  const toggle = (isActive: boolean, next: StoredFilters) => onApply(isActive ? {} : next);
 
   const startEditing = (next: NonNullable<Editing>) => {
     save.reset();
@@ -76,17 +85,23 @@ export function SavedViewChips({ filters, onApply }: SavedViewChipsProps) {
   return (
     <div className="mb-3">
       <nav aria-label="Saved views" className="flex flex-wrap items-center gap-2">
-        <Chip
-          active={uncategorisedActive}
-          onClick={() => toggle(uncategorisedActive, UNCATEGORISED)}
-        >
-          Uncategorised
-        </Chip>
+        {presets.map((preset) => {
+          const isActive = sameStored(preset.filters, current);
+          return (
+            <Chip
+              key={preset.label}
+              active={isActive}
+              onClick={() => toggle(isActive, preset.filters)}
+            >
+              {preset.label}
+            </Chip>
+          );
+        })}
         {list.map((view) => (
           <Chip
             key={view.id}
             active={view.id === active?.id}
-            onClick={() => toggle(view.id === active?.id, parseTransactionSearch(view.filters))}
+            onClick={() => toggle(view.id === active?.id, normalize(view.filters))}
           >
             {view.name}
           </Chip>

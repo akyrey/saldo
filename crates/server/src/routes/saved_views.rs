@@ -27,7 +27,7 @@ pub fn router() -> OpenApiRouter<AppState> {
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct SavedViewQuery {
-    /// The list page; only `transactions` for now (the default).
+    /// The page: `transactions` (the default) or `reports`.
     pub page: Option<String>,
 }
 

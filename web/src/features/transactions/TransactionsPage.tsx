@@ -10,6 +10,7 @@ import { billsQuery } from "@/features/bills/queries";
 import { budgetsQuery } from "@/features/budgets/queries";
 import { categoriesQuery } from "@/features/categories/queries";
 import { reportFilters } from "@/features/reports/report-model";
+import type { PresetView } from "@/features/saved-views/SavedViewChips";
 import { SavedViewChips } from "@/features/saved-views/SavedViewChips";
 import { byId } from "@/features/shared/lookup";
 import { pageCount } from "@/features/shared/pagination";
@@ -21,6 +22,11 @@ import { Pager } from "./Pager";
 import { transactionsQuery } from "./queries";
 import { TransactionFilters } from "./TransactionFilters";
 import { TransactionTable } from "./TransactionTable";
+import { NONE, parseTransactionSearch, viewFilters } from "./search";
+
+/** Withdrawals and deposits still waiting for a category. */
+const PRESETS: readonly PresetView[] = [{ label: "Uncategorised", filters: { category_id: NONE } }];
+const normalize = (raw: Record<string, unknown>) => viewFilters(parseTransactionSearch(raw));
 
 export function TransactionsPage() {
   const search = useSearch({ from: "/app/transactions" });
@@ -82,8 +88,15 @@ export function TransactionsPage() {
         }
       />
       <SavedViewChips
-        filters={filters}
-        onApply={(next) => void navigate({ search: (prev) => ({ scope: prev.scope, ...next }) })}
+        page="transactions"
+        current={viewFilters(filters)}
+        normalize={normalize}
+        presets={PRESETS}
+        onApply={(next) =>
+          void navigate({
+            search: (prev) => ({ scope: prev.scope, ...parseTransactionSearch(next) }),
+          })
+        }
       />
       <TransactionFilters
         key={filters.q ?? ""}

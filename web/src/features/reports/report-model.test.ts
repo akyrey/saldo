@@ -12,6 +12,7 @@ import {
   reportFilters,
   takesFilters,
 } from "./report-model";
+import { reportView, storedReportView } from "./report-views";
 
 describe("report search", () => {
   it("keeps only valid dates and intervals", () => {
@@ -107,5 +108,20 @@ describe("chart rows", () => {
       items: [{ budget_id: null, name: null, budgeted: "0.00", spent: "1.00", intervals: [] }],
     };
     expect(budgetRows(budgets, 2)[0]).toMatchObject({ label: "Without budget", second: 1 });
+  });
+});
+
+describe("saved report views", () => {
+  it("stores the kind and the set settings, numbers as text", () => {
+    expect(
+      storedReportView("by-tag", { interval: "week", q: "trip", years: 3, from: undefined }),
+    ).toEqual({ report: "by-tag", interval: "week", q: "trip", years: "3" });
+  });
+
+  it("reads a stored view back with the page's own rules", () => {
+    expect(
+      reportView({ report: "by-tag", interval: "hour", q: "trip", years: "3", junk: 1 }),
+    ).toEqual({ report: "by-tag", search: expect.objectContaining({ q: "trip", years: 3 }) });
+    expect(reportView({ report: "pie" })).toBeNull();
   });
 });

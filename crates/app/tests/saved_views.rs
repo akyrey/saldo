@@ -155,3 +155,26 @@ async fn filters_must_be_a_small_flat_object() {
             .is_ok()
     );
 }
+
+#[tokio::test]
+async fn reports_keep_their_own_views() {
+    let (test, setup) = with_household().await;
+    let ctx = setup.ctx;
+    let views = &test.app.saved_views;
+    let groceries = json!({ "report": "by-category", "interval": "week", "q": "market" });
+    for page in ["transactions", "reports"] {
+        let input = NewSavedView {
+            page: page.into(),
+            ..view("Groceries", groceries.clone())
+        };
+        views.create(&ctx, Origin::Api, input).await.unwrap();
+    }
+
+    let reports = views.list(&ctx, "reports").await.unwrap();
+    assert_eq!(reports.len(), 1, "the same name may be used on each page");
+    assert_eq!(
+        (reports[0].page.as_str(), &reports[0].filters),
+        ("reports", &groceries)
+    );
+    assert_eq!(views.list(&ctx, "transactions").await.unwrap().len(), 1);
+}

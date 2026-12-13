@@ -2,7 +2,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { accountRoutes, CURRENCIES, fakeApi, list, ME, MEMBERS } from "@/test/fake-api";
+import { accountRoutes, CURRENCIES, fakeApi, json, list, ME, MEMBERS } from "@/test/fake-api";
 import { renderApp } from "@/test/render-app";
 
 // Recharts measures its container; jsdom has no layout, so give it a size.
@@ -129,8 +129,21 @@ function api() {
     "GET /api/v1/tags": list([]),
     "GET /api/v1/budgets": list([]),
     "GET /api/v1/bills": list([]),
+    "GET /api/v1/saved-views": { data: [WEEKLY_FOOD] },
+    "POST /api/v1/saved-views": async (request: Request) =>
+      json(201, { data: { ...WEEKLY_FOOD, id: "v2", ...(await request.json()) } }),
   });
 }
+
+const WEEKLY_FOOD = {
+  id: "v1",
+  name: "Weekly food",
+  page: "reports",
+  filters: { report: "by-category", interval: "week", q: "market", years: 4 },
+  sort_order: 0,
+  created_at: "",
+  updated_at: "",
+};
 
 const CATEGORY_ID = "0190f5c3-7a2b-7c00-8000-0000000000c1";
 
@@ -311,5 +324,41 @@ describe("reports", () => {
     const href = new URL(link.getAttribute("href") ?? "", "http://x");
     expect(href.pathname).toBe("/reports/by-category");
     expect(Object.fromEntries(href.searchParams)).toEqual({ from: "2026-11-01", q: "lamp" });
+  });
+
+  it("opens a saved report with its kind and settings", async () => {
+    const seen = api();
+    const user = userEvent.setup();
+    const { router } = renderApp("/reports/cash-flow?scope=mine");
+    await user.click(await screen.findByRole("button", { name: "Weekly food" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/reports/by-category"));
+    expect(router.state.location.search).toEqual({
+      scope: "mine",
+      interval: "week",
+      q: "market",
+      years: 4,
+    });
+    expect(screen.getByRole("button", { name: "Weekly food" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    const listed = seen.find((r) => r.url.includes("saved-views"));
+    expect(new URL(listed?.url ?? "").searchParams.get("page")).toBe("reports");
+  });
+
+  it("saves the report on screen as a view", async () => {
+    const seen = api();
+    const user = userEvent.setup();
+    renderApp("/reports/cash-flow?q=lamp&interval=week");
+    await user.click(await screen.findByRole("button", { name: /Save view/ }));
+    await user.type(screen.getByLabelText("View name"), "Lamps");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(seen.some((r) => r.method === "POST")).toBe(true));
+    const body = await seen.find((r) => r.method === "POST")?.json();
+    expect(body).toEqual({
+      name: "Lamps",
+      page: "reports",
+      filters: { report: "cash-flow", q: "lamp", interval: "week" },
+    });
   });
 });

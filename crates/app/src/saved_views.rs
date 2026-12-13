@@ -14,7 +14,7 @@ use crate::events::{NewEvent, append_event};
 use crate::identity::required;
 
 /// The list pages that can have saved views.
-pub const PAGES: [&str; 1] = ["transactions"];
+pub const PAGES: [&str; 2] = ["transactions", "reports"];
 /// The most filter keys one view may store.
 pub const MAX_FILTER_KEYS: usize = 30;
 /// The most bytes the filters may take as JSON.

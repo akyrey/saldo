@@ -48,7 +48,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const { setChoice } = useTheme();
   const [text, setText] = useState("");
   const templates = useQuery({ ...templatesQuery, enabled: open });
-  const views = useQuery({ ...savedViewsQuery, enabled: open });
+  const views = useQuery({ ...savedViewsQuery("transactions"), enabled: open });
   const accounts = useAccountMatches(text);
   const searching = text.trim().length >= ACCOUNT_SEARCH_MIN;
 

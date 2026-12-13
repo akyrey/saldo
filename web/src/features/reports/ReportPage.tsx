@@ -19,7 +19,10 @@ import {
   type ReportParams,
   yearOverYearQuery,
 } from "./queries";
+import { SavedViewChips } from "@/features/saved-views/SavedViewChips";
+import type { StoredFilters } from "@/features/saved-views/queries";
 import { ReportFilterPanel } from "./ReportFilterPanel";
+import { normalizeReportView, reportView, storedReportView } from "./report-views";
 import {
   defaultSpan,
   INTERVALS,
@@ -160,6 +163,15 @@ export function ReportPage() {
     void navigate({ search: (prev) => ({ ...prev, ...changes }) });
   const setFilters = (changes: Partial<ReportFilters>) =>
     void navigate({ search: (prev) => ({ ...prev, ...changes }) });
+  // A saved view names its own report; clearing one stays on this report.
+  const applyView = (stored: StoredFilters) => {
+    const view = reportView(stored);
+    void navigate({
+      to: "/reports/$report",
+      params: { report: view?.report ?? report },
+      search: (prev) => ({ scope: prev.scope, ...view?.search }),
+    });
+  };
   const setTrend = (changes: Partial<TrendParams>) =>
     void navigate({ search: (prev) => ({ ...prev, ...changes }) });
   const kind = isReportKind(report) ? report : null;
@@ -175,6 +187,14 @@ export function ReportPage() {
           </Button>
         }
       />
+      {kind ? (
+        <SavedViewChips
+          page="reports"
+          current={storedReportView(kind, search)}
+          normalize={normalizeReportView}
+          onApply={applyView}
+        />
+      ) : null}
       <nav aria-label="Reports" className="flex flex-wrap gap-1">
         {REPORTS.map((r) => (
           <Link

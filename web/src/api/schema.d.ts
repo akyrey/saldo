@@ -11367,7 +11367,7 @@ export interface operations {
   list_saved_views: {
     parameters: {
       query?: {
-        /** @description The list page; only `transactions` for now (the default). */
+        /** @description The page: `transactions` (the default) or `reports`. */
         page?: string;
       };
       header?: never;

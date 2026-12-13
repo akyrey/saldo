@@ -142,11 +142,3 @@ export function viewFilters(value: TransactionSearch): Record<string, string | b
   }
   return stored;
 }
-
-/** Whether two filter sets select the same transactions (the page aside). */
-export function sameFilters(a: TransactionSearch, b: TransactionSearch): boolean {
-  const left = viewFilters(a);
-  const right = viewFilters(b);
-  const keys = Object.keys(left);
-  return keys.length === Object.keys(right).length && keys.every((k) => left[k] === right[k]);
-}

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { activeFilterCount, parseTransactionSearch, sameFilters, viewFilters } from "./search";
+import { sameStored } from "@/features/saved-views/queries";
+import {
+  activeFilterCount,
+  parseTransactionSearch,
+  type TransactionSearch,
+  viewFilters,
+} from "./search";
+
+const sameFilters = (a: TransactionSearch, b: TransactionSearch) =>
+  sameStored(viewFilters(a), viewFilters(b));
 
 const ID = "0190f5c3-7a2b-7c00-8000-000000000001";
 
@@ -90,7 +99,7 @@ describe("Phase 10 filters", () => {
   });
 });
 
-describe("viewFilters and sameFilters", () => {
+describe("viewFilters and sameStored", () => {
   it("stores only set filters, without the page", () => {
     expect(viewFilters({ q: "rent", page: 3, from: undefined })).toEqual({ q: "rent" });
   });
