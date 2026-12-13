@@ -4,6 +4,13 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-13
+
+### Added
+
+- A thin bar slides along the bottom of the header while a request takes longer than a moment, so a slow page or save no longer looks like nothing happened.
+- The transaction list's Search button spins while results load, and the previous results stay dimmed until the new ones arrive.
+
 ## [0.30.0] - 2026-12-13
 
 ### Added
