@@ -4,6 +4,8 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-13
+
 ### Added
 
 - Reports: cash flow, savings rate, by category, by tag and by payee take the transaction list's filters (account, category, tag, budget, bill, search text, amount range, reconciled, attachments), kept in the URL. "Show transactions" lists what a filtered report counts, and the transaction list's new "Report" button opens its filters as a report.
