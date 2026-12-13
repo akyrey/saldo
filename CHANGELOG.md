@@ -9,6 +9,8 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 - Reports: cash flow, savings rate, by category, by tag and by payee take the transaction list's filters (account, category, tag, budget, bill, search text, amount range, reconciled, attachments), kept in the URL. "Show transactions" lists what a filtered report counts, and the transaction list's new "Report" button opens its filters as a report.
 - Reports: saved views. Save the report on screen (kind, filters, interval, and dates when picked) and reopen it from a chip above the report tabs.
 - MCP: `cash_flow` and `spending_breakdown` take an optional `filter` with the `search_transactions` filters.
+- Quick add copies the budget and tags of the earlier payment along with its category, shows them, and lets you change them before saving. With an account named, it copies from the last payment between that account and the payee.
+- Quick add recognises an earlier payment's description: `12 spesa amazon` books to the payee of your last "Spesa Amazon" payment, with its account, category, budget and tags.
 
 ## [0.27.1] - 2026-12-09
 
