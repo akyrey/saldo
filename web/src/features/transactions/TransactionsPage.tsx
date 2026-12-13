@@ -14,6 +14,7 @@ import type { PresetView } from "@/features/saved-views/SavedViewChips";
 import { SavedViewChips } from "@/features/saved-views/SavedViewChips";
 import { byId } from "@/features/shared/lookup";
 import { tagsQuery } from "@/features/tags/queries";
+import { cn } from "@/lib/utils";
 import { TemplatePicker } from "@/features/templates/TemplatePicker";
 import { BulkBar } from "./BulkBar";
 import { toggled, toggledPage } from "./bulk-model";
@@ -105,6 +106,7 @@ export function TransactionsPage() {
         tags={tags.data ?? []}
         budgets={budgets.data ?? []}
         bills={bills.data ?? []}
+        isSearching={list.isFetching}
         onChange={(changes) =>
           void navigate({ search: (prev) => ({ ...prev, ...changes, page: undefined }) })
         }
@@ -121,7 +123,11 @@ export function TransactionsPage() {
       ) : null}
       <QueryState isPending={list.isPending} error={list.error} />
       {list.data ? (
-        <>
+        // While new results load, the previous ones stay on screen, dimmed.
+        <div
+          aria-busy={list.isPlaceholderData}
+          className={cn("transition-opacity", list.isPlaceholderData && "opacity-50")}
+        >
           <TransactionTable
             groups={list.data.data}
             accounts={byId(accounts.data)}
@@ -135,7 +141,7 @@ export function TransactionsPage() {
               void navigate({ search: (prev) => ({ ...prev, page: page > 1 ? page : undefined }) })
             }
           />
-        </>
+        </div>
       ) : null}
     </div>
   );

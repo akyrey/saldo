@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Combobox } from "@/components/Combobox";
 import { DatePicker } from "@/components/DatePicker";
 import { Field } from "@/components/Field";
+import { Spinner } from "@/components/Spinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -35,6 +36,8 @@ interface TransactionFiltersProps {
   onChange: (changes: Partial<TransactionSearch>) => void;
   /** The folded filters to offer (default: all); reports leave out dates and kind. */
   fields?: readonly PanelFilter[];
+  /** True while the results for the current filters are still loading. */
+  isSearching?: boolean;
 }
 
 const orUndefined = (value: string) => (value === "" ? undefined : value);
@@ -58,6 +61,7 @@ export function TransactionFilters({
   bills,
   onChange,
   fields = PANEL_FILTERS,
+  isSearching = false,
 }: TransactionFiltersProps) {
   const [text, setText] = useState(value.q ?? "");
   const [open, setOpen] = useState(false);
@@ -82,7 +86,8 @@ export function TransactionFilters({
               onChange={(e) => setText(e.target.value)}
             />
           </Field>
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="secondary" aria-busy={isSearching}>
+            {isSearching ? <Spinner label="Searching" /> : null}
             Search
           </Button>
         </form>

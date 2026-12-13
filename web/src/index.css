@@ -232,3 +232,23 @@
   padding: 0.25rem 0.5rem;
   text-align: left;
 }
+
+/* The header's activity bar (ActivityBar): a segment sliding left to right.
+   With reduced motion it stays put as a full-width line. */
+@keyframes saldo-activity-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+.saldo-activity-bar {
+  animation: saldo-activity-slide 1.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .saldo-activity-bar {
+    animation: none;
+    width: 100%;
+  }
+}

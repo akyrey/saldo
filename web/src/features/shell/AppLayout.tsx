@@ -9,6 +9,7 @@ import { useLiveEvents } from "@/features/live/useLiveEvents";
 import { UpdateBanner } from "@/features/updates/UpdateBanner";
 import { useAppUpdate } from "@/features/updates/useAppUpdate";
 import { platform } from "@/platform";
+import { ActivityBar } from "./ActivityBar";
 import { MoreMenu } from "./MoreMenu";
 import { HOME_PATH, MORE_NAV, OWNER_NAV, PRIMARY_NAV } from "./nav";
 import { InstallBanner } from "./InstallBanner";
@@ -86,6 +87,7 @@ export function AppLayout() {
             </Button>
           </div>
         </div>
+        <ActivityBar />
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-4 pb-24 md:pb-8">
         <UpdateBanner {...appUpdate} />
