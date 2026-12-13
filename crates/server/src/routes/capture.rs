@@ -11,7 +11,7 @@ use saldo_app::capture::{CaptureOverrides, CapturePhoto, CaptureProposal, Captur
 use saldo_app::ctx::Origin;
 use saldo_app::error::AppError;
 use saldo_app::transactions::TransactionGroupView;
-use saldo_core::{AccountId, BudgetId, CategoryId};
+use saldo_core::{AccountId, BudgetId, CategoryId, TagId};
 use serde::Deserialize;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
@@ -55,6 +55,8 @@ pub struct QuickCaptureRequest {
     pub category_id: Option<Uuid>,
     /// Saving only: replaces the proposed budget.
     pub budget_id: Option<Uuid>,
+    /// Saving only: replaces the proposed tags; an empty list books none.
+    pub tag_ids: Option<Vec<Uuid>>,
     /// Saving only: replaces the proposed description.
     pub description: Option<String>,
 }
@@ -75,12 +77,17 @@ impl QuickCaptureRequest {
         CaptureOverrides {
             category_id: self.category_id.map(CategoryId),
             budget_id: self.budget_id.map(BudgetId),
+            tag_ids: self
+                .tag_ids
+                .as_ref()
+                .map(|ids| ids.iter().copied().map(TagId).collect()),
             description: self.description.clone(),
         }
     }
 }
 
-/// What saving would book (account, payee, category), without saving.
+/// What saving would book (account, payee, category, budget, tags), without
+/// saving.
 #[utoipa::path(post, path = "/quick-capture/preview", tag = "quick-capture",
     request_body = QuickCaptureRequest,
     responses((status = 200, body = Data<CaptureProposal>), (status = 422, body = ErrorEnvelope)),
@@ -134,6 +141,8 @@ pub struct CaptureForm {
     date: Option<NaiveDate>,
     category_id: Option<Uuid>,
     budget_id: Option<Uuid>,
+    /// One part per tag; a single empty `tag_ids` part books no tags.
+    tag_ids: Option<Vec<Uuid>>,
     description: Option<String>,
     /// The receipt (an image or PDF, at most 20 MiB).
     #[schema(value_type = String, format = Binary)]
@@ -216,6 +225,10 @@ fn set_field(
         "account_id" => body.account_id = id(name, value)?,
         "category_id" => body.category_id = id(name, value)?,
         "budget_id" => body.budget_id = id(name, value)?,
+        "tag_ids" => {
+            let tags = body.tag_ids.get_or_insert_with(Vec::new);
+            tags.extend(id(name, value)?);
+        }
         "date" => {
             body.date = value
                 .map(|v| {

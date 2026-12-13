@@ -1252,7 +1252,10 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** What saving would book (account, payee, category), without saving. */
+    /**
+     * What saving would book (account, payee, category, budget, tags), without
+     *     saving.
+     */
     post: operations["preview_capture"];
     delete?: never;
     options?: never;
@@ -2815,6 +2818,8 @@ export interface components {
        * @description The receipt (an image or PDF, at most 20 MiB).
        */
       photo: string;
+      /** @description One part per tag; a single empty `tag_ids` part books no tags. */
+      tag_ids?: string[] | null;
       text?: string | null;
     };
     /** @description What saving would book. */
@@ -2831,6 +2836,7 @@ export interface components {
       /** @description `withdrawal` or `deposit`. */
       kind: string;
       payee: components["schemas"]["PayeeRef"];
+      tags: components["schemas"]["NamedRef"][];
     };
     /** @description One month with the transactions that count toward it. */
     CardCycleDetailView: components["schemas"]["CardCycleView"] & {
@@ -3556,6 +3562,7 @@ export interface components {
         /** @description `withdrawal` or `deposit`. */
         kind: string;
         payee: components["schemas"]["PayeeRef"];
+        tags: components["schemas"]["NamedRef"][];
       };
     };
     /** @description A single result. */
@@ -5527,7 +5534,7 @@ export interface components {
     MergeTagsRequest: {
       merges: components["schemas"]["TagMergeRequest"][];
     };
-    /** @description An account, category or budget by ID and name. */
+    /** @description An account, category, budget or tag by ID and name. */
     NamedRef: {
       id: string;
       name: string;
@@ -5818,6 +5825,8 @@ export interface components {
       description?: string | null;
       /** @description With `amount`: who was paid (a Wallet merchant). */
       payee?: string | null;
+      /** @description Saving only: replaces the proposed tags; an empty list books none. */
+      tag_ids?: string[] | null;
       /** @description Amount, payee, optionally an account word and a date, in any order. */
       text?: string | null;
     };

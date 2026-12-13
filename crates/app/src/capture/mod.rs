@@ -1,12 +1,13 @@
 //! Quick capture (Phase 15): one line typed on the phone, or a Shortcut's
 //! amount and merchant, becomes a transaction. The line is read by
 //! [`saldo_core::capture`]; this module finds the account and the payee and
-//! copies the category from the payee's last transaction.
+//! copies category, budget, tags and description from an earlier payment.
 
+mod history;
 mod resolve;
 
 use chrono::NaiveDate;
-use saldo_core::{AccountId, BudgetId, CategoryId};
+use saldo_core::{AccountId, BudgetId, CategoryId, TagId};
 use serde::Serialize;
 use serde_json::{Map, Value};
 use sqlx::SqlitePool;
@@ -41,6 +42,8 @@ pub struct CaptureRequest {
 pub struct CaptureOverrides {
     pub category_id: Option<CategoryId>,
     pub budget_id: Option<BudgetId>,
+    /// Replaces the proposed tags; `Some` of an empty list books none.
+    pub tag_ids: Option<Vec<TagId>>,
     pub description: Option<String>,
 }
 
@@ -52,7 +55,7 @@ pub struct CapturePhoto {
     pub bytes: Vec<u8>,
 }
 
-/// An account, category or budget by ID and name.
+/// An account, category, budget or tag by ID and name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
 pub struct NamedRef {
     pub id: String,
@@ -81,6 +84,7 @@ pub struct CaptureProposal {
     pub payee: PayeeRef,
     pub category: Option<NamedRef>,
     pub budget: Option<NamedRef>,
+    pub tags: Vec<NamedRef>,
     pub description: String,
 }
 
@@ -213,6 +217,14 @@ fn split_input(
             .map(|b| parse_stored(&b.id))
             .transpose()?,
     };
+    let tag_ids = match overrides.tag_ids {
+        Some(ids) => ids,
+        None => proposal
+            .tags
+            .iter()
+            .map(|t| parse_stored(&t.id))
+            .collect::<Result<_, _>>()?,
+    };
     let description = overrides
         .description
         .filter(|d| !d.trim().is_empty())
@@ -232,7 +244,7 @@ fn split_input(
         category_id,
         budget_id,
         bill_id: None,
-        tag_ids: Vec::new(),
+        tag_ids,
         reconciled: false,
         notes: None,
         meta,

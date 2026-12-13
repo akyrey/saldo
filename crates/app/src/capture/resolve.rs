@@ -1,6 +1,6 @@
 //! Turning a capture request into a proposal: which own account, which
-//! payee, and what to copy from the payee's last transaction (Phase 15
-//! brief, decision 2). Each step is "first match wins", written as a chain
+//! payee, and what to copy from an earlier payment (Phase 15 brief,
+//! decision 2; the payment is found in [`super::history`]). Each step is "first match wins", written as a chain
 //! of `Option`s: `a.or_else(|| b)` tries `b` only when `a` found nothing,
 //! like PHP's `$a ?? $b` but lazy.
 
@@ -8,6 +8,7 @@ use chrono::NaiveDate;
 use saldo_core::capture::{CaptureText, parse_amount, parse_capture};
 use sqlx::SqliteConnection;
 
+use super::history::{self, History, Wanted};
 use super::{CaptureProposal, CaptureRequest, NamedRef, PayeeRef};
 use crate::ctx::HouseholdCtx;
 use crate::error::AppError;
@@ -20,14 +21,6 @@ struct AccountRow {
     name: String,
     kind: String,
     currency: String,
-}
-
-/// What the payee's last transaction of the same kind had.
-struct History {
-    own_account_id: String,
-    category: Option<NamedRef>,
-    budget: Option<NamedRef>,
-    description: String,
 }
 
 pub(super) async fn propose(
@@ -56,11 +49,12 @@ pub(super) async fn propose(
         ("withdrawal", "expense")
     };
     let payees: Vec<&AccountRow> = accounts.iter().filter(|a| a.kind == payee_kind).collect();
-    let payee = match_name(&payees, &payee_text, MIN_FUZZY_CHARS);
-    let history = match payee {
-        Some(p) => last_transaction(conn, ctx, kind, &p.id).await?,
-        None => None,
+    let wanted = Wanted {
+        kind,
+        payee_kind,
+        own_account_id: chosen.map(|a| a.id.as_str()),
     };
+    let (payee, history) = find_payee(conn, ctx, &wanted, &payees, &payee_text).await?;
     let account = chosen
         .or_else(|| {
             let id = &history.as_ref()?.own_account_id;
@@ -74,9 +68,13 @@ pub(super) async fn propose(
         .map(|h| h.description.clone())
         .or_else(|| payee.map(|p| p.name.clone()))
         .unwrap_or_else(|| payee_text.clone());
-    let (category, budget) = match history {
-        Some(h) => (h.category, h.budget.filter(|_| kind == "withdrawal")),
-        None => (None, None),
+    let (category, budget, tags) = match history {
+        Some(h) => (
+            h.category,
+            h.budget.filter(|_| kind == "withdrawal"),
+            h.tags,
+        ),
+        None => (None, None, Vec::new()),
     };
     Ok(CaptureProposal {
         kind: kind.to_string(),
@@ -93,8 +91,37 @@ pub(super) async fn propose(
         },
         category,
         budget,
+        tags,
         description,
     })
+}
+
+/// The payee and the payment to copy from: a payee named exactly as the
+/// text; else the last payment described as the text (its payee); else a
+/// payee whose name contains the text or is contained in it.
+async fn find_payee<'a>(
+    conn: &mut SqliteConnection,
+    ctx: &HouseholdCtx,
+    wanted: &Wanted<'_>,
+    payees: &[&'a AccountRow],
+    text: &str,
+) -> Result<(Option<&'a AccountRow>, Option<History>), AppError> {
+    if let Some(payee) = exact_name(payees, text) {
+        let found = history::by_payee(conn, ctx, wanted, &payee.id).await?;
+        return Ok((Some(payee), found));
+    }
+    if let Some(found) = history::by_description(conn, ctx, wanted, text).await? {
+        let payee = payees.iter().copied().find(|p| p.id == found.payee_id);
+        if payee.is_some() {
+            return Ok((payee, Some(found)));
+        }
+    }
+    let payee = fuzzy_name(payees, text, MIN_FUZZY_CHARS);
+    let found = match payee {
+        Some(p) => history::by_payee(conn, ctx, wanted, &p.id).await?,
+        None => None,
+    };
+    Ok((payee, found))
 }
 
 /// The text, or the amount and payee fields, read into a [`CaptureText`].
@@ -173,21 +200,35 @@ fn own_account<'a>(
     Ok((None, words))
 }
 
-/// The account named `text` ignoring case; else the only one whose name
-/// contains `text`; else the only one whose name `text` contains (a
-/// merchant such as "BAR ROMA SRL"). Fuzzy matches need `min_fuzzy` chars.
+/// The account named `text` ignoring case; else [`fuzzy_name`].
 fn match_name<'a>(
     accounts: &[&'a AccountRow],
     text: &str,
     min_fuzzy: usize,
 ) -> Option<&'a AccountRow> {
+    exact_name(accounts, text).or_else(|| fuzzy_name(accounts, text, min_fuzzy))
+}
+
+/// The account named `text`, ignoring case.
+fn exact_name<'a>(accounts: &[&'a AccountRow], text: &str) -> Option<&'a AccountRow> {
     let wanted = text.trim().to_lowercase();
-    let exact = accounts
+    accounts
         .iter()
         .copied()
-        .find(|a| a.name.trim().to_lowercase() == wanted);
-    if exact.is_some() || wanted.chars().count() < min_fuzzy {
-        return exact;
+        .find(|a| a.name.trim().to_lowercase() == wanted)
+}
+
+/// The only account whose name contains `text`; else the only one whose
+/// name `text` contains (a merchant such as "BAR ROMA SRL"). Both need
+/// `min_fuzzy` chars.
+fn fuzzy_name<'a>(
+    accounts: &[&'a AccountRow],
+    text: &str,
+    min_fuzzy: usize,
+) -> Option<&'a AccountRow> {
+    let wanted = text.trim().to_lowercase();
+    if wanted.chars().count() < min_fuzzy {
+        return None;
     }
     let lower = |a: &AccountRow| a.name.trim().to_lowercase();
     let fuzzy: Vec<&'a AccountRow> = accounts
@@ -227,49 +268,6 @@ async fn load_accounts(
             currency: r.currency_code,
         })
         .collect())
-}
-
-/// The payee's newest split of `kind`, with category and budget names.
-async fn last_transaction(
-    conn: &mut SqliteConnection,
-    ctx: &HouseholdCtx,
-    kind: &str,
-    payee_id: &str,
-) -> Result<Option<History>, AppError> {
-    let household_id = ctx.household_id.to_string();
-    let row = sqlx::query!(
-        r#"SELECT CASE WHEN s.kind = 'deposit' THEN s.destination_account_id
-                       ELSE s.source_account_id END AS "own_account_id!: String",
-                  s.description, c.id AS "category_id?", c.name AS "category_name?",
-                  b.id AS "budget_id?", b.name AS "budget_name?"
-           FROM splits s
-           LEFT JOIN categories c ON c.id = s.category_id
-           LEFT JOIN budgets b ON b.id = s.budget_id
-           WHERE s.household_id = ?1 AND s.kind = ?2
-             AND (CASE WHEN s.kind = 'deposit' THEN s.source_account_id
-                       ELSE s.destination_account_id END) = ?3
-           ORDER BY s.date DESC, s.created_at DESC, s.id DESC
-           LIMIT 1"#,
-        household_id,
-        kind,
-        payee_id,
-    )
-    .fetch_optional(&mut *conn)
-    .await?;
-    Ok(row.map(|r| {
-        let named = |id: Option<String>, name: Option<String>| {
-            Some(NamedRef {
-                id: id?,
-                name: name?,
-            })
-        };
-        History {
-            own_account_id: r.own_account_id,
-            category: named(r.category_id, r.category_name),
-            budget: named(r.budget_id, r.budget_name),
-            description: r.description,
-        }
-    }))
 }
 
 #[cfg(test)]

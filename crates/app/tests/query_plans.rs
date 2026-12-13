@@ -82,3 +82,39 @@ async fn budget_spending_is_read_from_the_index_alone() {
         "{plan}"
     );
 }
+
+#[tokio::test]
+async fn capture_finds_a_description_by_its_index() {
+    let plan = plan(
+        "EXPLAIN QUERY PLAN SELECT s.id FROM splits s
+         JOIN accounts a ON a.id = (CASE WHEN s.kind = 'deposit' THEN s.source_account_id
+                                         ELSE s.destination_account_id END)
+         WHERE s.household_id = ?1 AND s.description = ?2 COLLATE NOCASE AND s.kind = ?3
+           AND a.active = 1 AND a.type = ?4
+         ORDER BY (CASE WHEN s.kind = 'deposit' THEN s.destination_account_id
+                        ELSE s.source_account_id END) IS ?5 DESC,
+                  +s.date DESC, s.created_at DESC, s.id DESC
+         LIMIT 1",
+    )
+    .await;
+    assert!(
+        plan.contains("splits_description (household_id=? AND description=?)"),
+        "{plan}"
+    );
+}
+
+#[tokio::test]
+async fn capture_finds_a_payment_between_two_accounts_by_index() {
+    let plan = plan(
+        "EXPLAIN QUERY PLAN SELECT id FROM splits
+         WHERE +household_id = ?1 AND kind = ?2 AND source_account_id = ?3
+           AND destination_account_id = ?4
+         ORDER BY date DESC, created_at DESC, id DESC LIMIT 1",
+    )
+    .await;
+    assert!(
+        plan.contains("splits_source_date (source_account_id=?)")
+            || plan.contains("splits_destination_date (destination_account_id=?)"),
+        "{plan}"
+    );
+}

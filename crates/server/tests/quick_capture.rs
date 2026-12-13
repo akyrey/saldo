@@ -90,11 +90,10 @@ async fn unreadable_lines_are_422_naming_the_field() {
     assert_eq!(anonymous.status, StatusCode::UNAUTHORIZED);
 }
 
-#[tokio::test]
-async fn a_photo_is_attached_to_the_new_transaction() {
-    let (server, cookie, _) = household().await;
+/// A multipart body with text `fields` and a tiny JPEG `photo`.
+fn form(fields: &[(&str, &str)]) -> Vec<u8> {
     let mut body = Vec::new();
-    for (name, value) in [("text", "12 Farmacia satispay"), ("date", "2026-11-10")] {
+    for (name, value) in fields {
         body.extend(
             format!(
                 "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"
@@ -105,16 +104,27 @@ async fn a_photo_is_attached_to_the_new_transaction() {
     body.extend(format!("--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"r.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n").bytes());
     body.extend_from_slice(&[0xFF, 0xD8, 0xFF, 0xE0]);
     body.extend(format!("\r\n--{BOUNDARY}--\r\n").bytes());
+    body
+}
+
+async fn send_form(server: &TestServer, fields: &[(&str, &str)], auth: &Auth) -> Response {
     let content_type = format!("multipart/form-data; boundary={BOUNDARY}");
-    let saved = server
+    server
         .send_raw(
             Method::POST,
             "/api/v1/quick-capture/with-photo",
             &content_type,
-            body,
-            &cookie,
+            form(fields),
+            auth,
         )
-        .await;
+        .await
+}
+
+#[tokio::test]
+async fn a_photo_is_attached_to_the_new_transaction() {
+    let (server, cookie, _) = household().await;
+    let fields = [("text", "12 Farmacia satispay"), ("date", "2026-11-10")];
+    let saved = send_form(&server, &fields, &cookie).await;
     assert_eq!(saved.status, StatusCode::CREATED, "{}", saved.body);
     let split: &Value = &saved.body["data"]["splits"][0];
     assert_eq!(split["date"], "2026-11-10");
@@ -126,4 +136,56 @@ async fn a_photo_is_attached_to_the_new_transaction() {
         )
         .await;
     assert_eq!(files.body["data"][0]["filename"], "r.jpg");
+}
+
+#[tokio::test]
+async fn tags_are_chosen_on_saving_and_proposed_next_time() {
+    let (server, cookie, _) = household().await;
+    let tag = |name: &'static str| {
+        let (server, cookie) = (&server, &cookie);
+        async move {
+            let created = server
+                .post("/api/v1/tags", json!({ "name": name }), cookie)
+                .await;
+            created.body["data"]["id"].as_str().unwrap().to_string()
+        }
+    };
+    let (online, reading) = (tag("online").await, tag("reading").await);
+    let saved = server
+        .post(
+            "/api/v1/quick-capture",
+            json!({ "text": "12 amazon satispay", "tag_ids": [online] }),
+            &cookie,
+        )
+        .await;
+    assert_eq!(saved.status, StatusCode::CREATED, "{}", saved.body);
+    let preview = server
+        .post(
+            "/api/v1/quick-capture/preview",
+            json!({ "text": "5 amazon" }),
+            &cookie,
+        )
+        .await;
+    assert_eq!(
+        preview.body["data"]["tags"],
+        json!([{ "id": online, "name": "online" }])
+    );
+
+    let both = [
+        ("text", "5 amazon"),
+        ("tag_ids", &online),
+        ("tag_ids", &reading),
+    ];
+    let saved = send_form(&server, &both, &cookie).await;
+    assert_eq!(saved.status, StatusCode::CREATED, "{}", saved.body);
+    let mut tags: Vec<String> =
+        serde_json::from_value(saved.body["data"]["splits"][0]["tag_ids"].clone()).unwrap();
+    tags.sort();
+    let mut wanted = vec![online.clone(), reading.clone()];
+    wanted.sort();
+    assert_eq!(tags, wanted);
+
+    let none = [("text", "5 amazon"), ("tag_ids", "")];
+    let saved = send_form(&server, &none, &cookie).await;
+    assert_eq!(saved.body["data"]["splits"][0]["tag_ids"], json!([]));
 }

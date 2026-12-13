@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT s.id FROM splits s\n           JOIN accounts a ON a.id = (CASE WHEN s.kind = 'deposit' THEN s.source_account_id\n                                           ELSE s.destination_account_id END)\n           WHERE s.household_id = ?1 AND s.description = ?2 COLLATE NOCASE AND s.kind = ?3\n             AND a.active = 1 AND a.type = ?4\n           ORDER BY (CASE WHEN s.kind = 'deposit' THEN s.destination_account_id\n                          ELSE s.source_account_id END) IS ?5 DESC,\n                    +s.date DESC, s.created_at DESC, s.id DESC\n           LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "splits",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "efbdcdcda8aa87394b55b99138732e74ea860c51ecb3a28eb757ab8963f9ed4e"
+}

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT CASE WHEN s.kind = 'deposit' THEN s.destination_account_id\n                       ELSE s.source_account_id END AS \"own_account_id!: String\",\n                  s.description, c.id AS \"category_id?\", c.name AS \"category_name?\",\n                  b.id AS \"budget_id?\", b.name AS \"budget_name?\"\n           FROM splits s\n           LEFT JOIN categories c ON c.id = s.category_id\n           LEFT JOIN budgets b ON b.id = s.budget_id\n           WHERE s.household_id = ?1 AND s.kind = ?2\n             AND (CASE WHEN s.kind = 'deposit' THEN s.source_account_id\n                       ELSE s.destination_account_id END) = ?3\n           ORDER BY s.date DESC, s.created_at DESC, s.id DESC\n           LIMIT 1",
+  "query": "SELECT CASE WHEN s.kind = 'deposit' THEN s.destination_account_id\n                       ELSE s.source_account_id END AS \"own_account_id!: String\",\n                  CASE WHEN s.kind = 'deposit' THEN s.source_account_id\n                       ELSE s.destination_account_id END AS \"payee_id!: String\",\n                  s.description, c.id AS \"category_id?\", c.name AS \"category_name?\",\n                  b.id AS \"budget_id?\", b.name AS \"budget_name?\"\n           FROM splits s\n           LEFT JOIN categories c ON c.id = s.category_id\n           LEFT JOIN budgets b ON b.id = s.budget_id\n           WHERE s.household_id = ?1 AND s.id = ?2",
   "describe": {
     "columns": [
       {
@@ -10,8 +10,14 @@
         "origin": "Expression"
       },
       {
-        "name": "description",
+        "name": "payee_id!: String",
         "ordinal": 1,
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "name": "description",
+        "ordinal": 2,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -22,7 +28,7 @@
       },
       {
         "name": "category_id?",
-        "ordinal": 2,
+        "ordinal": 3,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -33,7 +39,7 @@
       },
       {
         "name": "category_name?",
-        "ordinal": 3,
+        "ordinal": 4,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -44,7 +50,7 @@
       },
       {
         "name": "budget_id?",
-        "ordinal": 4,
+        "ordinal": 5,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -55,7 +61,7 @@
       },
       {
         "name": "budget_name?",
-        "ordinal": 5,
+        "ordinal": 6,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -66,9 +72,10 @@
       }
     ],
     "parameters": {
-      "Right": 3
+      "Right": 2
     },
     "nullable": [
+      false,
       false,
       false,
       true,
@@ -77,5 +84,5 @@
       true
     ]
   },
-  "hash": "384a3f3643eb089547295a6ca5d3fd605a9cf67857220525261761a64c9902b5"
+  "hash": "3e161146cb98f8bf0466158b6f6c950abc5f3729da4acc04d2868220770992ae"
 }

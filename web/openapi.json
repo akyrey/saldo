@@ -5530,7 +5530,7 @@
         "tags": [
           "quick-capture"
         ],
-        "summary": "What saving would book (account, payee, category), without saving.",
+        "summary": "What saving would book (account, payee, category, budget, tags), without\nsaving.",
         "operationId": "preview_capture",
         "requestBody": {
           "content": {
@@ -12539,6 +12539,17 @@
             "format": "binary",
             "description": "The receipt (an image or PDF, at most 20 MiB)."
           },
+          "tag_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "One part per tag; a single empty `tag_ids` part books no tags."
+          },
           "text": {
             "type": [
               "string",
@@ -12557,6 +12568,7 @@
           "currency",
           "account",
           "payee",
+          "tags",
           "description"
         ],
         "properties": {
@@ -12603,6 +12615,12 @@
           },
           "payee": {
             "$ref": "#/components/schemas/PayeeRef"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NamedRef"
+            }
           }
         }
       },
@@ -14788,6 +14806,7 @@
               "currency",
               "account",
               "payee",
+              "tags",
               "description"
             ],
             "properties": {
@@ -14834,6 +14853,12 @@
               },
               "payee": {
                 "$ref": "#/components/schemas/PayeeRef"
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/NamedRef"
+                }
               }
             }
           }
@@ -21405,7 +21430,7 @@
       },
       "NamedRef": {
         "type": "object",
-        "description": "An account, category or budget by ID and name.",
+        "description": "An account, category, budget or tag by ID and name.",
         "required": [
           "id",
           "name"
@@ -22312,6 +22337,17 @@
               "null"
             ],
             "description": "With `amount`: who was paid (a Wallet merchant)."
+          },
+          "tag_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Saving only: replaces the proposed tags; an empty list books none."
           },
           "text": {
             "type": [
