@@ -4,6 +4,12 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.28.1] - 2026-12-13
+
+### Fixed
+
+- The transaction list and other pages that read many transactions stay fast after the first load: the server keeps more of the database in memory instead of reading it from disk on every request.
+
 ## [0.28.0] - 2026-12-13
 
 ### Added
