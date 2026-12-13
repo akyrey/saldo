@@ -241,6 +241,47 @@ async fn answers_questions_from_the_data() {
 }
 
 #[tokio::test]
+async fn report_tools_take_the_transaction_filters() {
+    let (server, bearer) = seeded().await;
+    let nov = |filter: Value| json!({ "from": "2026-11-01", "to": "2026-11-30", "filter": filter });
+
+    let uncategorised = tool(
+        &server,
+        &bearer,
+        "cash_flow",
+        nov(json!({ "category_id": "none" })),
+    )
+    .await;
+    assert_eq!(uncategorised["currencies"][0]["expenses"], "12.00");
+
+    let mut small = nov(json!({ "amount_max": "5", "q": "coffee" }));
+    small["by"] = json!("counterparty");
+    let breakdown = tool(&server, &bearer, "spending_breakdown", small).await;
+    let item = &breakdown["currencies"][0]["items"][0];
+    assert_eq!(
+        (item["name"].clone(), item["expenses"].clone()),
+        (json!("Bar Roma"), json!("4.50"))
+    );
+
+    let misspelt = tool_error(
+        &server,
+        &bearer,
+        "cash_flow",
+        nov(json!({ "kind": "withdrawal" })),
+    )
+    .await;
+    assert!(misspelt.contains("kind"), "{misspelt}");
+    let bad_id = tool_error(
+        &server,
+        &bearer,
+        "spending_breakdown",
+        nov(json!({ "category_id": "food" })),
+    )
+    .await;
+    assert!(bad_id.contains("category_id"), "{bad_id}");
+}
+
+#[tokio::test]
 async fn tool_failures_are_results_the_assistant_can_read() {
     let (server, bearer) = seeded().await;
     let call = |name: &str, arguments: Value| {

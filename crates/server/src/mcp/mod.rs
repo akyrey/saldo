@@ -15,6 +15,7 @@
 //! personal access tokens, or OAuth tokens from a connected app ([`oauth`]).
 
 mod calls;
+mod filters;
 pub mod oauth;
 mod tools;
 mod transactions;

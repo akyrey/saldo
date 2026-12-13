@@ -9,13 +9,14 @@ use saldo_app::categories::CategoryView;
 use saldo_app::ctx::HouseholdCtx;
 use saldo_app::error::AppError;
 use saldo_app::page::{MAX_PER_PAGE, PageRequest};
-use saldo_app::reports::{Interval, Metric, ReportFilter, ReportQuery, YearOverYearQuery};
+use saldo_app::reports::{Interval, Metric, ReportQuery, YearOverYearQuery};
 use saldo_app::scope::Scope;
 use saldo_app::tags::TagView;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use super::filters::FilterArgs;
 use crate::state::AppState;
 
 /// A tool's answer, or the message to show when it failed.
@@ -53,17 +54,7 @@ pub async fn run(state: &AppState, ctx: &HouseholdCtx, name: &str, args: Value) 
         }
         "search_transactions" => super::transactions::search(state, ctx, parse(args)?).await,
         "spending_breakdown" => spending_breakdown(state, ctx, parse(args)?).await,
-        "cash_flow" => {
-            let query = report_query(parse(args)?)?;
-            to_json(
-                state
-                    .app
-                    .reports
-                    .cash_flow(ctx, &query, &ReportFilter::default())
-                    .await
-                    .map_err(app_error)?,
-            )
-        }
+        "cash_flow" => cash_flow(state, ctx, parse(args)?).await,
         "net_worth" => {
             let query = report_query(parse(args)?)?;
             to_json(
@@ -274,11 +265,34 @@ fn report_query(args: ReportArgs) -> Result<ReportQuery, String> {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
+struct CashFlowArgs {
+    from: NaiveDate,
+    to: NaiveDate,
+    interval: Option<String>,
+    #[serde(default)]
+    filter: FilterArgs,
+}
+
+async fn cash_flow(state: &AppState, ctx: &HouseholdCtx, args: CashFlowArgs) -> ToolResult {
+    let filter = args.filter.into_filter()?;
+    let query = report_query(ReportArgs {
+        from: args.from,
+        to: args.to,
+        interval: args.interval,
+    })?;
+    let report = state.app.reports.cash_flow(ctx, &query, &filter).await;
+    to_json(report.map_err(app_error)?)
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct BreakdownArgs {
     from: NaiveDate,
     to: NaiveDate,
     by: Option<String>,
     limit: Option<usize>,
+    #[serde(default)]
+    filter: FilterArgs,
 }
 
 /// Totals only (the per-interval series is dropped to keep the answer
@@ -294,19 +308,12 @@ async fn spending_breakdown(
         interval: Interval::Year,
         scope: Scope::Household,
     };
+    let filter = args.filter.into_filter()?;
     let reports = &state.app.reports;
     let report = match args.by.as_deref().unwrap_or("category") {
-        "category" => {
-            reports
-                .by_category(ctx, &query, &ReportFilter::default())
-                .await
-        }
-        "tag" => reports.by_tag(ctx, &query, &ReportFilter::default()).await,
-        "counterparty" => {
-            reports
-                .by_counterparty(ctx, &query, &ReportFilter::default())
-                .await
-        }
+        "category" => reports.by_category(ctx, &query, &filter).await,
+        "tag" => reports.by_tag(ctx, &query, &filter).await,
+        "counterparty" => reports.by_counterparty(ctx, &query, &filter).await,
         other => {
             return Err(format!(
                 "`by` must be category, tag or counterparty, not {other:?}"

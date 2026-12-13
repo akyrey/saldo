@@ -128,21 +128,28 @@ fn describe(name: &str) -> (&'static str, Value) {
         ),
         "spending_breakdown" => (
             "Total expenses and income per category, tag or counterparty (payee or payer) over a \
-             span, largest expenses first, one list per currency. `none` is the bucket without one.",
+             span, largest expenses first, one list per currency. `none` is the bucket without one. \
+             `filter` narrows it to matching transactions.",
             object(
                 json!({
                     "from": date("First date, inclusive."),
                     "to": date("Last date, inclusive."),
                     "by": { "type": "string", "enum": ["category", "tag", "counterparty"], "default": "category" },
                     "limit": { "type": "integer", "minimum": 1, "maximum": 200, "default": 30 },
+                    "filter": super::filters::filter_schema(),
                 }),
                 &["from", "to"],
             ),
         ),
-        "cash_flow" => (
-            "Income, expenses, net and savings rate (basis points) per interval and in total.",
-            report_schema(),
-        ),
+        "cash_flow" => {
+            let mut schema = report_schema();
+            schema["properties"]["filter"] = super::filters::filter_schema();
+            (
+                "Income, expenses, net and savings rate (basis points) per interval and in \
+                 total; `filter` narrows it to matching transactions.",
+                schema,
+            )
+        }
         "net_worth" => (
             "Net worth (assets minus liabilities in net worth) at the end of each interval.",
             report_schema(),

@@ -100,7 +100,7 @@ pub async fn search(state: &AppState, ctx: &HouseholdCtx, args: SearchArgs) -> T
 }
 
 /// A filter that is an ID or `none`, as `GET /transactions` reads it.
-fn id_or_none(field: &str, text: Option<&str>) -> Result<(Option<Uuid>, bool), String> {
+pub(super) fn id_or_none(field: &str, text: Option<&str>) -> Result<(Option<Uuid>, bool), String> {
     match text.map(str::trim) {
         None | Some("") => Ok((None, false)),
         Some("none") => Ok((None, true)),

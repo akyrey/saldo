@@ -81,8 +81,8 @@ Claude Code can also use OAuth instead of a token: add the server without `--hea
 | `list_accounts` | Accounts and balances (own accounts by default; `type` or `q` for payees and payers) |
 | `list_categories`, `list_tags`, `list_budgets`, `list_bills` | Names and IDs, to filter the other tools |
 | `search_transactions` | Transactions with every filter of the transaction list, names filled in |
-| `spending_breakdown` | Totals per category, tag or counterparty over a span |
-| `cash_flow` | Income, expenses, net and savings rate per interval |
+| `spending_breakdown` | Totals per category, tag or counterparty over a span; `filter` narrows it like `search_transactions` |
+| `cash_flow` | Income, expenses, net and savings rate per interval; `filter` narrows it like `search_transactions` |
 | `net_worth` | Net worth over time |
 | `budget_vs_actual` | Budgeted and spent per budget |
 | `year_over_year` | Monthly totals of several years side by side |
