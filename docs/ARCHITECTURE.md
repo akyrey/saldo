@@ -328,9 +328,15 @@ CREATE TABLE transaction_groups (
     recurrence_date     TEXT,
     created_at          TEXT NOT NULL,
     updated_at          TEXT NOT NULL,
+    sort_date           TEXT,          -- added 2026-12-13: latest split date, kept by triggers
     UNIQUE (household_id, id),
     UNIQUE (recurrence_id, recurrence_date)   -- a recurrence fires at most once per date
 ) STRICT;
+-- Added 2026-12-13: the transaction list walks groups in list order and stops
+-- after a page. Triggers splits_sort_date_insert/update/delete recompute
+-- sort_date (max split date of the group) on every write to splits; it is
+-- derived data, so it appends no event.
+CREATE INDEX transaction_groups_sort ON transaction_groups (household_id, sort_date, id);
 
 CREATE TABLE splits (
     id                      TEXT PRIMARY KEY,
@@ -1016,7 +1022,7 @@ Base path `/api/v1`. JSON only. The OpenAPI document is served at `/api/v1/opena
 
 Conventions:
 
-- Success: `{ "data": ..., "meta": { "page": 1, "per_page": 50, "total": 1234 } }` (`meta` only on lists). Error: `{ "error": { "code": "validation_failed", "message": "...", "details": [ { "field": "splits[1].amount", "code": "amount_not_positive", "message": "..." } ] } }`.
+- Success: `{ "data": ..., "meta": { "page": 1, "per_page": 50, "total": 1234 } }` (`meta` only on lists). `GET /transactions` has `"has_more": true|false` instead of `total` (2026-12-13: counting read every match). Error: `{ "error": { "code": "validation_failed", "message": "...", "details": [ { "field": "splits[1].amount", "code": "amount_not_positive", "message": "..." } ] } }`.
 - Status codes: 200, 201, 204, 400 (malformed), 401, 403, 404, 409 (conflict, e.g. duplicate name), 422 (validation), 429, 500.
 - Amounts in JSON are decimal strings plus a currency code: `{ "amount": "12.50", "currency": "EUR" }`. Never JSON numbers.
 - Lists take `page`, `per_page` (max 200) and resource filters. Sorting is fixed per resource.

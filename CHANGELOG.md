@@ -4,6 +4,11 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Changed
+
+- The transaction list opens fast even right after a server update: it reads only the transactions on screen instead of the whole ledger. It no longer shows how many transactions match; the pager shows the page number with Previous and Next.
+- API: `GET /transactions` returns `meta.has_more` instead of `meta.total`, and the MCP tool `search_transactions` returns `has_more` instead of `total`.
+
 ## [0.28.1] - 2026-12-13
 
 ### Fixed
