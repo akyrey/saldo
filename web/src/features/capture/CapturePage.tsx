@@ -12,8 +12,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { accountsQuery } from "@/features/accounts/queries";
+import { budgetsQuery } from "@/features/budgets/queries";
 import { categoriesQuery } from "@/features/categories/queries";
+import { tagsQuery } from "@/features/tags/queries";
 import { AccountSelect } from "@/features/transactions/AccountSelect";
+import { TagPicker } from "@/features/transactions/TagPicker";
 import {
   bookedSummary,
   captureForm,
@@ -64,6 +67,8 @@ export function CapturePage() {
   const [booked, setBooked] = useState<{ summary: string; groupId: string } | null>(null);
   const accounts = useQuery(accountsQuery());
   const categories = useQuery(categoriesQuery);
+  const budgets = useQuery(budgetsQuery);
+  const tags = useQuery(tagsQuery);
   const own = (accounts.data ?? []).filter(
     (a) => a.active && (a.type === "asset" || a.type === "liability"),
   );
@@ -167,6 +172,29 @@ export function CapturePage() {
               options={(categories.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
             />
           </Field>
+          {preview.data?.kind === "deposit" ? null : (
+            <Field id="capture-budget" label="Budget">
+              <Combobox
+                id="capture-budget"
+                label="Budget"
+                clearable
+                placeholder={proposedLabel(preview.data?.budget?.name ?? "none")}
+                value={choices.budgetId}
+                onChange={(budgetId) => setChoices({ ...choices, budgetId })}
+                options={(budgets.data ?? [])
+                  .filter((b) => b.active)
+                  .map((b) => ({ value: b.id, label: b.name }))}
+              />
+            </Field>
+          )}
+          <Field id="capture-tags" label="Tags">
+            <TagPicker
+              id="capture-tags"
+              tags={tags.data ?? []}
+              value={choices.tagIds ?? preview.data?.tags.map((t) => t.id) ?? []}
+              onChange={(tagIds) => setChoices({ ...choices, tagIds })}
+            />
+          </Field>
         </div>
         <Field id="capture-description" label="Description (optional)">
           <Input
@@ -235,6 +263,14 @@ function Proposal({ proposal }: { proposal: CaptureProposal }) {
         </span>
         <span className="text-muted-foreground">Category</span>
         <span>{proposal.category?.name ?? "None"}</span>
+        {income ? null : (
+          <>
+            <span className="text-muted-foreground">Budget</span>
+            <span>{proposal.budget?.name ?? "None"}</span>
+          </>
+        )}
+        <span className="text-muted-foreground">Tags</span>
+        <span>{proposal.tags.map((t) => t.name).join(", ") || "None"}</span>
       </CardContent>
     </Card>
   );

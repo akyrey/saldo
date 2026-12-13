@@ -16,7 +16,17 @@ const PROPOSAL = {
   payee: { id: null, name: "caffè" },
   category: null,
   budget: null,
+  tags: [],
   description: "caffè",
+};
+
+const AMAZON = {
+  ...PROPOSAL,
+  amount: "12.00",
+  payee: { id: "x2", name: "Amazon" },
+  budget: { id: "b1", name: "Groceries" },
+  tags: [{ id: "t1", name: "online" }],
+  description: "Spesa Amazon",
 };
 
 function api(preview: (body: { text?: string }) => Response | object) {
@@ -30,6 +40,14 @@ function api(preview: (body: { text?: string }) => Response | object) {
       account("x1", "Bar", "expense"),
     ]),
     "GET /api/v1/categories": list([]),
+    "GET /api/v1/budgets": list([
+      { id: "b1", name: "Groceries", active: true },
+      { id: "b2", name: "Books", active: true },
+    ]),
+    "GET /api/v1/tags": list([
+      { id: "t1", name: "online" },
+      { id: "t2", name: "reading" },
+    ]),
     "POST /api/v1/quick-capture/preview": async (request: Request) =>
       preview((await request.json()) as { text?: string }),
     "POST /api/v1/quick-capture": json(201, { data: { id: "g1", splits: [] } }),
@@ -90,6 +108,40 @@ describe("CapturePage", () => {
     await screen.findByRole("status");
     const saved = seen.find((r) => new URL(r.url).pathname === "/api/v1/quick-capture");
     expect(await saved?.json()).toEqual({ text: "4.50 caffè", account_id: "a1" });
+  });
+
+  it("shows the proposed budget and tags and saves them as proposed", async () => {
+    const seen = api(() => ({ data: AMAZON }));
+    renderApp("/capture");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Amount, payee and account"), "12 spesa amazon");
+    const proposal = await screen.findByTestId("capture-proposal");
+    expect(proposal).toHaveTextContent("BudgetGroceries");
+    expect(proposal).toHaveTextContent("Tagsonline");
+    expect(screen.getByLabelText("Budget")).toHaveAttribute(
+      "placeholder",
+      "As proposed (Groceries)",
+    );
+    expect(await screen.findByRole("button", { name: "Remove tag online" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("status");
+    const saved = seen.find((r) => new URL(r.url).pathname === "/api/v1/quick-capture");
+    expect(await saved?.json()).toEqual({ text: "12 spesa amazon" });
+  });
+
+  it("overrides the budget and removes a proposed tag", async () => {
+    const seen = api(() => ({ data: AMAZON }));
+    renderApp("/capture");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Amount, payee and account"), "12 spesa amazon");
+    await screen.findByTestId("capture-proposal");
+    await choose(screen.getByLabelText("Budget"), "Books", "boo");
+    await user.click(await screen.findByRole("button", { name: "Remove tag online" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("status");
+    const saved = seen.find((r) => new URL(r.url).pathname === "/api/v1/quick-capture");
+    expect(await saved?.json()).toEqual({ text: "12 spesa amazon", budget_id: "b2", tag_ids: [] });
   });
 
   it("offers quick add in the header", async () => {

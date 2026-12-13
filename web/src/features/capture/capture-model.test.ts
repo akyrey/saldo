@@ -18,6 +18,7 @@ const PROPOSAL: CaptureProposal = {
   payee: { id: null, name: "caffè" },
   category: null,
   budget: null,
+  tags: [],
   description: "caffè",
 };
 
@@ -35,8 +36,29 @@ describe("capture model", () => {
   it("sends only the choices that were made", () => {
     expect(captureRequest(" 4.50 caffè ", NO_CHOICES)).toEqual({ text: "4.50 caffè" });
     expect(
-      captureRequest("4.50 caffè", { accountId: "a1", categoryId: "c1", description: " Bar " }),
-    ).toEqual({ text: "4.50 caffè", account_id: "a1", category_id: "c1", description: "Bar" });
+      captureRequest("4.50 caffè", {
+        ...NO_CHOICES,
+        accountId: "a1",
+        categoryId: "c1",
+        budgetId: "b1",
+        tagIds: ["t1"],
+        description: " Bar ",
+      }),
+    ).toEqual({
+      text: "4.50 caffè",
+      account_id: "a1",
+      category_id: "c1",
+      budget_id: "b1",
+      tag_ids: ["t1"],
+      description: "Bar",
+    });
+  });
+
+  it("sends an empty tag list when the proposed tags were removed", () => {
+    expect(captureRequest("4 bar", { ...NO_CHOICES, tagIds: [] })).toEqual({
+      text: "4 bar",
+      tag_ids: [],
+    });
   });
 
   it("builds the multipart form with the photo", () => {
@@ -45,6 +67,16 @@ describe("capture model", () => {
     expect(form.get("text")).toBe("4 bar");
     expect(form.get("account_id")).toBe("a1");
     expect((form.get("photo") as File).name).toBe("r.jpg");
+  });
+
+  it("sends tags as one form part each, or one empty part for none", () => {
+    const photo = new File(["x"], "r.jpg", { type: "image/jpeg" });
+    expect(captureForm({ text: "4 bar", tag_ids: ["t1", "t2"] }, photo).getAll("tag_ids")).toEqual([
+      "t1",
+      "t2",
+    ]);
+    expect(captureForm({ text: "4 bar", tag_ids: [] }, photo).getAll("tag_ids")).toEqual([""]);
+    expect(captureForm({ text: "4 bar" }, photo).has("tag_ids")).toBe(false);
   });
 
   it("summarises what was booked", () => {

@@ -5,30 +5,48 @@ import type { components } from "@/api/schema";
 export type CaptureProposal = components["schemas"]["CaptureProposal"];
 export type CaptureRequest = components["schemas"]["QuickCaptureRequest"];
 
-/** Choices made on the screen; empty strings mean "as proposed". */
+/**
+ * Choices made on the screen; empty strings mean "as proposed", and so does
+ * `tagIds: null` (an empty list means "no tags").
+ */
 export interface CaptureChoices {
   accountId: string;
   categoryId: string;
+  budgetId: string;
+  tagIds: string[] | null;
   description: string;
 }
 
-export const NO_CHOICES: CaptureChoices = { accountId: "", categoryId: "", description: "" };
+export const NO_CHOICES: CaptureChoices = {
+  accountId: "",
+  categoryId: "",
+  budgetId: "",
+  tagIds: null,
+  description: "",
+};
 
 /** The request for a line and the screen's choices. */
 export function captureRequest(text: string, choices: CaptureChoices): CaptureRequest {
   const request: CaptureRequest = { text: text.trim() };
   if (choices.accountId) request.account_id = choices.accountId;
   if (choices.categoryId) request.category_id = choices.categoryId;
+  if (choices.budgetId) request.budget_id = choices.budgetId;
+  if (choices.tagIds) request.tag_ids = choices.tagIds;
   if (choices.description.trim()) request.description = choices.description.trim();
   return request;
 }
 
-/** The same request as a multipart form with the photo. */
+/**
+ * The same request as a multipart form with the photo. Tags go one part
+ * each; a single empty part means "no tags".
+ */
 export function captureForm(request: CaptureRequest, photo: File): FormData {
   const form = new FormData();
   for (const [name, value] of Object.entries(request)) {
     if (typeof value === "string" && value !== "") form.append(name, value);
   }
+  const tags = request.tag_ids;
+  if (tags) for (const tag of tags.length > 0 ? tags : [""]) form.append("tag_ids", tag);
   form.append("photo", photo, photo.name);
   return form;
 }
