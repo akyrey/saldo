@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { api, call } from "@/api/client";
@@ -9,10 +9,12 @@ import { PageHeader } from "@/components/PageHeader";
 import { QueryState } from "@/components/QueryState";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { todayIso } from "@/lib/dates";
 import { BudgetFormFields } from "./BudgetFormFields";
-import { EMPTY_BUDGET_FORM, toBudgetRequest, type BudgetForm } from "./budget-model";
+import { chooseLimit, EMPTY_BUDGET_FORM, toBudgetRequest, type BudgetForm } from "./budget-model";
 import { LimitEditor } from "./LimitEditor";
-import { budgetQuery, type Budget } from "./queries";
+import { LimitTransactions } from "./LimitTransactions";
+import { budgetQuery, limitsQuery, type Budget } from "./queries";
 
 function formOf(budget: Budget): BudgetForm {
   return {
@@ -92,7 +94,29 @@ function BudgetSettings({ budget }: { budget: Budget }) {
   );
 }
 
-/** One budget: its settings and its limits. */
+/** The transactions of the limit the URL names, or of the current one. */
+function BudgetTransactions({ budgetId }: { budgetId: string }) {
+  const search = useSearch({ from: "/app/budgets/$budgetId" });
+  const navigate = useNavigate({ from: "/budgets/$budgetId" });
+  // The same query as the limit editor's, so React Query asks only once.
+  const limits = useQuery(limitsQuery(budgetId));
+  const limit = chooseLimit(limits.data ?? [], search.limit, todayIso());
+  if (!limits.data || !limit) return null;
+  return (
+    <LimitTransactions
+      budgetId={budgetId}
+      limits={limits.data}
+      limit={limit}
+      page={search.page}
+      onLimit={(id) => void navigate({ search: { limit: id }, replace: true })}
+      onPage={(next) =>
+        void navigate({ search: (prev) => ({ ...prev, page: next > 1 ? next : undefined }) })
+      }
+    />
+  );
+}
+
+/** One budget: its settings, its limits and the current limit's transactions. */
 export function BudgetDetailPage() {
   const { budgetId } = useParams({ from: "/app/budgets/$budgetId" });
   const budget = useQuery(budgetQuery(budgetId));
@@ -111,6 +135,7 @@ export function BudgetDetailPage() {
         <>
           <BudgetSettings key={budget.data.updated_at} budget={budget.data} />
           <LimitEditor budgetId={budget.data.id} />
+          <BudgetTransactions budgetId={budget.data.id} />
         </>
       ) : null}
     </div>

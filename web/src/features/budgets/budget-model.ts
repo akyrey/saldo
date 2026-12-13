@@ -65,6 +65,30 @@ export function limitTotal(limit: { amount: string; carried: string }, places: n
   return fromMinor(amount + carried, places);
 }
 
+/** The dates of a limit; enough to choose one. */
+export interface LimitSpan {
+  id: string;
+  start_date: string;
+  end_date: string;
+}
+
+/**
+ * The limit whose transactions the budget page shows: the one the URL names,
+ * else the one covering `today`, else the newest. `limits` is newest first.
+ * ISO dates compare correctly as plain strings.
+ */
+export function chooseLimit<T extends LimitSpan>(
+  limits: readonly T[],
+  chosenId: string | undefined,
+  today: string,
+): T | undefined {
+  return (
+    limits.find((l) => l.id === chosenId) ??
+    limits.find((l) => l.start_date <= today && today <= l.end_date) ??
+    limits[0]
+  );
+}
+
 export const AUTO_TYPES = [{ value: "reset", label: "Same amount every period" }] as const;
 
 export const CARRY_OPTIONS = [

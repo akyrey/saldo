@@ -251,6 +251,14 @@ export const budgetsRoute = createRoute({
 export const budgetRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "budgets/$budgetId",
+  validateSearch: (search: Record<string, unknown>): { limit?: string; page?: number } => {
+    const page = Number(search.page);
+    return {
+      // An unknown ID is harmless: the page falls back to the current limit.
+      limit: typeof search.limit === "string" && search.limit !== "" ? search.limit : undefined,
+      page: Number.isInteger(page) && page > 1 ? page : undefined,
+    };
+  },
   component: lazyRouteComponent(
     () => import("@/features/budgets/BudgetDetailPage"),
     "BudgetDetailPage",

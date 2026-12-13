@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  chooseLimit,
   EMPTY_BUDGET_FORM,
   limitTotal,
   monthLabel,
@@ -67,5 +68,30 @@ describe("toBudgetRequest", () => {
       period: "monthly",
       amount: "12.5",
     });
+  });
+});
+
+describe("chooseLimit", () => {
+  // Newest first, as the server lists them.
+  const limits = [
+    { id: "dec", start_date: "2026-12-01", end_date: "2026-12-31" },
+    { id: "nov", start_date: "2026-11-01", end_date: "2026-11-30" },
+  ];
+
+  it("picks the limit the URL names", () => {
+    expect(chooseLimit(limits, "nov", "2026-12-13")?.id).toBe("nov");
+  });
+
+  it("picks the limit covering today when the URL names none or an unknown one", () => {
+    expect(chooseLimit(limits, undefined, "2026-11-30")?.id).toBe("nov");
+    expect(chooseLimit(limits, "gone", "2026-12-01")?.id).toBe("dec");
+  });
+
+  it("falls back to the newest limit when none covers today", () => {
+    expect(chooseLimit(limits, undefined, "2027-02-01")?.id).toBe("dec");
+  });
+
+  it("gives nothing without limits", () => {
+    expect(chooseLimit([], undefined, "2026-12-13")).toBeUndefined();
   });
 });
