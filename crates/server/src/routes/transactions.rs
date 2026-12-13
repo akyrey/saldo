@@ -20,7 +20,7 @@ use uuid::Uuid;
 
 use super::{double_option, page, scope};
 use crate::auth::Auth;
-use crate::envelope::{Data, List};
+use crate::envelope::{Data, SliceList};
 use crate::error::{ApiError, ErrorEnvelope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
 use crate::state::AppState;
@@ -74,13 +74,16 @@ pub struct TransactionQuery {
 }
 
 /// Groups with at least one matching split, newest first.
+///
+/// `meta.has_more` says whether another page follows; the list has no total
+/// (counting reads every match).
 #[utoipa::path(get, path = "/transactions", tag = "transactions", params(TransactionQuery),
-    responses((status = 200, body = List<TransactionGroupView>), (status = 401, body = ErrorEnvelope)), security(("bearer" = []), ("cookie" = [])))]
+    responses((status = 200, body = SliceList<TransactionGroupView>), (status = 401, body = ErrorEnvelope)), security(("bearer" = []), ("cookie" = [])))]
 pub async fn list_transactions(
     State(state): State<AppState>,
     Auth(auth): Auth,
     ApiQuery(query): ApiQuery<TransactionQuery>,
-) -> Result<Json<List<TransactionGroupView>>, ApiError> {
+) -> Result<Json<SliceList<TransactionGroupView>>, ApiError> {
     let (category_id, no_category) = id_or_none("category_id", query.category_id.as_deref())?;
     let (budget_id, no_budget) = id_or_none("budget_id", query.budget_id.as_deref())?;
     let filter = TransactionFilter {

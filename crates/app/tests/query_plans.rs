@@ -33,18 +33,23 @@ async fn splits_of_a_page_of_groups_are_found_by_group() {
     );
 }
 
+/// The first page walks groups in list order and stops after a page: no
+/// sort of the whole ledger, and a `from` date narrows the walk.
 #[tokio::test]
-async fn transaction_list_sorts_by_date_from_the_index_alone() {
+async fn transaction_list_walks_groups_in_list_order() {
     let plan = plan(
-        "EXPLAIN QUERY PLAN SELECT g.id FROM transaction_groups g WHERE g.household_id = ?1
-         ORDER BY (SELECT max(s2.date) FROM splits s2
-                   WHERE s2.household_id = g.household_id AND s2.group_id = g.id) DESC, g.id DESC",
+        "EXPLAIN QUERY PLAN SELECT g.id FROM transaction_groups g
+         WHERE g.household_id = ?1 AND g.sort_date >= coalesce(?2, '')
+           AND EXISTS (SELECT 1 FROM splits s WHERE s.household_id = g.household_id
+                       AND s.group_id = g.id AND (?2 IS NULL OR s.date >= ?2))
+         ORDER BY g.sort_date DESC, g.id DESC LIMIT ?3",
     )
     .await;
     assert!(
-        plan.contains("s2 USING COVERING INDEX splits_household_group"),
+        plan.contains("transaction_groups_sort (household_id=? AND sort_date>?)"),
         "{plan}"
     );
+    assert!(!plan.contains("TEMP B-TREE"), "{plan}");
 }
 
 #[tokio::test]

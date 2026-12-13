@@ -132,7 +132,10 @@ async fn failed_validation_is_422_with_core_codes_and_writes_nothing() {
     assert_eq!(details[0]["field"], "splits[1].amount");
     assert_eq!(details[1]["code"], "invalid_account_pair");
     assert_eq!(
-        server.get("/api/v1/transactions", &owner).await.body["meta"]["total"],
+        server.get("/api/v1/transactions", &owner).await.body["data"]
+            .as_array()
+            .unwrap()
+            .len(),
         0
     );
     assert_eq!(
@@ -316,9 +319,10 @@ async fn transactions_filter_replace_and_delete() {
             server
                 .get(&format!("/api/v1/transactions?{query}"), &owner)
                 .await
-                .body["meta"]["total"]
-                .as_i64()
+                .body["data"]
+                .as_array()
                 .unwrap()
+                .len()
         }
     };
     assert_eq!(total("from=2026-11-02".into()).await, 1);
@@ -341,6 +345,12 @@ async fn transactions_filter_replace_and_delete() {
         1
     );
     assert_eq!(total("has_attachments=true".into()).await, 0);
+    let first = server.get("/api/v1/transactions?per_page=1", &owner).await;
+    assert_eq!(first.body["meta"]["has_more"], true);
+    assert!(
+        first.body["meta"].get("total").is_none(),
+        "the list is not counted"
+    );
     for bad in ["category_id=nothing", "amount_min=5&amount_max=1"] {
         let response = server
             .get(&format!("/api/v1/transactions?{bad}"), &owner)
@@ -530,7 +540,10 @@ async fn another_household_gets_404s_over_http() {
         .await;
     assert_eq!(delete.status, StatusCode::NOT_FOUND);
     assert_eq!(
-        server.get("/api/v1/transactions", &other).await.body["meta"]["total"],
+        server.get("/api/v1/transactions", &other).await.body["data"]
+            .as_array()
+            .unwrap()
+            .len(),
         0
     );
     assert_eq!(

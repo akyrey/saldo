@@ -19,8 +19,3 @@ export async function fetchAllPages<T>(
     if (result.data.length === 0 || items.length >= result.meta.total) return items;
   }
 }
-
-/** Number of pages for a list result. */
-export function pageCount(meta: ListMeta): number {
-  return Math.max(1, Math.ceil(meta.total / Math.max(1, meta.per_page)));
-}

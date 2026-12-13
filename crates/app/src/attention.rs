@@ -12,7 +12,6 @@ use crate::ctx::HouseholdCtx;
 use crate::currencies;
 use crate::error::{AppError, parse_stored};
 use crate::identity::today_in;
-use crate::page::PageRequest;
 use crate::scope::Scope;
 use crate::transactions::{TransactionFilter, TransactionService};
 
@@ -143,8 +142,7 @@ impl AttentionService {
             scope,
             ..TransactionFilter::default()
         };
-        let page = PageRequest::new(Some(1), Some(1))?;
-        let count = self.transactions.list(ctx, &filter, page).await?.total;
+        let count = self.transactions.count(ctx, &filter).await?;
         Ok(UncategorisedView {
             count,
             from: from.to_string(),

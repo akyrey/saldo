@@ -97,14 +97,9 @@ async fn group_count(f: &Fixture) -> i64 {
     f.test
         .app
         .transactions
-        .list(
-            &f.ctx,
-            &TransactionFilter::default(),
-            PageRequest::default(),
-        )
+        .count(&f.ctx, &TransactionFilter::default())
         .await
         .unwrap()
-        .total
 }
 
 #[tokio::test]

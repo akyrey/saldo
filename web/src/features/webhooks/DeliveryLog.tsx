@@ -98,7 +98,7 @@ export function DeliveryLog({ webhookId }: { webhookId: string }) {
           </TableBody>
         </Table>
       ) : null}
-      <Pager page={page} pages={pages} onPage={setPage} />
+      <Pager page={page} pages={pages} hasNext={page < pages} onPage={setPage} />
     </div>
   );
 }

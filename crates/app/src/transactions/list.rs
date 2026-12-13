@@ -8,7 +8,7 @@ use super::{KINDS, TransactionGroupView, TransactionService, view};
 use crate::amount_range::{self, AmountRange};
 use crate::ctx::HouseholdCtx;
 use crate::error::AppError;
-use crate::page::{Page, PageRequest};
+use crate::page::{PageRequest, Slice};
 use crate::scope::Scope;
 
 /// Filters for listing groups; a group matches if any split matches.
@@ -61,52 +61,70 @@ struct ListFilter {
     reconciled: Option<bool>,
     amounts: AmountRange,
     has_attachments: Option<bool>,
-    limit: i64,
-    offset: i64,
 }
 
 impl TransactionService {
-    /// Groups with a matching split, newest first.
+    /// Groups with a matching split, newest first. The page says whether
+    /// more follow but not how many match: counting reads every match.
     pub async fn list(
         &self,
         ctx: &HouseholdCtx,
         filter: &TransactionFilter,
         page: PageRequest,
-    ) -> Result<Page<TransactionGroupView>, AppError> {
-        check_kind(filter.kind.as_deref())?;
+    ) -> Result<Slice<TransactionGroupView>, AppError> {
         let mut conn = self.pool.acquire().await?;
-        let amounts = amount_range::parse(
-            &mut conn,
-            ctx,
-            filter.amount_min.as_deref(),
-            filter.amount_max.as_deref(),
-            filter.currency.as_deref(),
-        )
-        .await?;
-        let repo_filter = ListFilter {
-            from: filter.from.map(|d| d.to_string()),
-            to: filter.to.map(|d| d.to_string()),
-            account_id: filter.account_id.map(|id| id.to_string()),
-            category_id: filter.category_id.map(|id| id.to_string()),
-            no_category: filter.no_category,
-            tag_id: filter.tag_id.map(|id| id.to_string()),
-            budget_id: filter.budget_id.map(|id| id.to_string()),
-            no_budget: filter.no_budget,
-            bill_id: filter.bill_id.map(|id| id.to_string()),
-            kind: filter.kind.clone(),
-            q: crate::search::contains_pattern(filter.q.as_deref()),
-            owner_user_id: filter.scope.owner(ctx),
-            reconciled: filter.reconciled,
-            amounts,
-            has_attachments: filter.has_attachments,
-            limit: page.limit(),
-            offset: page.offset(),
-        };
+        let f = stored_filter(&mut conn, ctx, filter).await?;
         let household_id = ctx.household_id.to_string();
-        let (ids, total) = list_ids(&mut conn, &household_id, &repo_filter).await?;
-        let items = view::load(&mut conn, &household_id, &ids).await?;
-        Ok(Page::new(items, page, total))
+        let ids = list_ids(&mut conn, &household_id, &f, page).await?;
+        let rows = view::load(&mut conn, &household_id, &ids).await?;
+        Ok(Slice::from_rows(rows, page))
     }
+
+    /// How many groups [`list`](Self::list) would return in all. It reads
+    /// every match, so keep it to narrow filters (a date range).
+    pub async fn count(
+        &self,
+        ctx: &HouseholdCtx,
+        filter: &TransactionFilter,
+    ) -> Result<i64, AppError> {
+        let mut conn = self.pool.acquire().await?;
+        let f = stored_filter(&mut conn, ctx, filter).await?;
+        count_matches(&mut conn, &ctx.household_id.to_string(), &f).await
+    }
+}
+
+/// Checks `filter` and turns it into the form the queries bind.
+async fn stored_filter(
+    conn: &mut SqliteConnection,
+    ctx: &HouseholdCtx,
+    filter: &TransactionFilter,
+) -> Result<ListFilter, AppError> {
+    check_kind(filter.kind.as_deref())?;
+    let amounts = amount_range::parse(
+        conn,
+        ctx,
+        filter.amount_min.as_deref(),
+        filter.amount_max.as_deref(),
+        filter.currency.as_deref(),
+    )
+    .await?;
+    Ok(ListFilter {
+        from: filter.from.map(|d| d.to_string()),
+        to: filter.to.map(|d| d.to_string()),
+        account_id: filter.account_id.map(|id| id.to_string()),
+        category_id: filter.category_id.map(|id| id.to_string()),
+        no_category: filter.no_category,
+        tag_id: filter.tag_id.map(|id| id.to_string()),
+        budget_id: filter.budget_id.map(|id| id.to_string()),
+        no_budget: filter.no_budget,
+        bill_id: filter.bill_id.map(|id| id.to_string()),
+        kind: filter.kind.clone(),
+        q: crate::search::contains_pattern(filter.q.as_deref()),
+        owner_user_id: filter.scope.owner(ctx),
+        reconciled: filter.reconciled,
+        amounts,
+        has_attachments: filter.has_attachments,
+    })
 }
 
 fn check_kind(kind: Option<&str>) -> Result<(), AppError> {
@@ -120,18 +138,25 @@ fn check_kind(kind: Option<&str>) -> Result<(), AppError> {
 }
 
 /// IDs of the groups with at least one matching split, newest split date
-/// first, plus the total number of matches. The two queries share their
-/// `WHERE` clause word for word; keep them in step.
+/// first, one more than the page holds (see [`Slice::from_rows`]).
+///
+/// The order comes from the stored `sort_date` (each group's latest split
+/// date, kept by triggers), so SQLite walks `transaction_groups_sort` and
+/// stops once the page is full. A group with a split on or after `from` has
+/// its latest date there too, so `sort_date >= from` narrows the walk.
+/// [`count_matches`] shares the `WHERE` clause word for word; keep them in step.
 async fn list_ids(
     conn: &mut SqliteConnection,
     household_id: &str,
     f: &ListFilter,
-) -> Result<(Vec<String>, i64), AppError> {
+    page: PageRequest,
+) -> Result<Vec<String>, AppError> {
     let a = &f.amounts;
+    let (limit, offset) = (page.limit_and_one(), page.offset());
     // `?n IS NULL OR ...` makes every filter optional in one checked query.
     let ids = sqlx::query_scalar!(
         r#"SELECT g.id AS "id!" FROM transaction_groups g
-           WHERE g.household_id = ?1 AND EXISTS (
+           WHERE g.household_id = ?1 AND g.sort_date >= coalesce(?2, '') AND EXISTS (
              SELECT 1 FROM splits s WHERE s.household_id = g.household_id AND s.group_id = g.id
                AND (?2 IS NULL OR s.date >= ?2) AND (?3 IS NULL OR s.date <= ?3)
                AND (?4 IS NULL OR s.source_account_id = ?4 OR s.destination_account_id = ?4)
@@ -149,17 +174,27 @@ async fn list_ids(
                AND (?16 IS NULL OR s.amount_minor >= ?16) AND (?17 IS NULL OR s.amount_minor <= ?17)
                AND (?18 IS NULL OR ?18 = EXISTS (SELECT 1 FROM attachments at WHERE at.household_id = s.household_id
                      AND at.attachable_type = 'split' AND at.attachable_id = s.id)))
-           ORDER BY (SELECT max(s2.date) FROM splits s2 WHERE s2.household_id = g.household_id AND s2.group_id = g.id) DESC, g.id DESC
+           ORDER BY g.sort_date DESC, g.id DESC
            LIMIT ?19 OFFSET ?20"#,
         household_id, f.from, f.to, f.account_id, f.category_id, f.tag_id, f.budget_id, f.bill_id,
         f.kind, f.q, f.owner_user_id, f.reconciled, f.no_category, f.no_budget, a.currency, a.min,
-        a.max, f.has_attachments, f.limit, f.offset,
+        a.max, f.has_attachments, limit, offset,
     )
     .fetch_all(&mut *conn)
     .await?;
+    Ok(ids)
+}
+
+/// The number of groups [`list_ids`] matches over all pages.
+async fn count_matches(
+    conn: &mut SqliteConnection,
+    household_id: &str,
+    f: &ListFilter,
+) -> Result<i64, AppError> {
+    let a = &f.amounts;
     let total = sqlx::query_scalar!(
         r#"SELECT count(*) FROM transaction_groups g
-           WHERE g.household_id = ?1 AND EXISTS (
+           WHERE g.household_id = ?1 AND g.sort_date >= coalesce(?2, '') AND EXISTS (
              SELECT 1 FROM splits s WHERE s.household_id = g.household_id AND s.group_id = g.id
                AND (?2 IS NULL OR s.date >= ?2) AND (?3 IS NULL OR s.date <= ?3)
                AND (?4 IS NULL OR s.source_account_id = ?4 OR s.destination_account_id = ?4)
@@ -183,5 +218,5 @@ async fn list_ids(
     )
     .fetch_one(&mut *conn)
     .await?;
-    Ok((ids, total))
+    Ok(total)
 }

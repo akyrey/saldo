@@ -520,7 +520,7 @@ async fn lists_with_filters_newest_first() {
         )
         .await
         .unwrap();
-    assert_eq!((page.total, page.items.len()), (3, 1));
+    assert_eq!((page.has_more, page.items.len()), (false, 1));
     let bad = TransactionFilter {
         kind: Some("refund".into()),
         ..Default::default()

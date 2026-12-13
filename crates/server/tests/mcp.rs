@@ -173,7 +173,7 @@ async fn answers_questions_from_the_data() {
         json!({ "from": "2026-11-01", "category_id": "none" }),
     )
     .await;
-    assert_eq!(found["total"], 1);
+    assert_eq!(found["splits"].as_array().unwrap().len(), 1);
     let split = &found["splits"][0];
     assert_eq!(split["amount"], "12.00");
     assert_eq!(split["source"]["name"], "Checking");
@@ -409,7 +409,7 @@ async fn categories_can_be_created_renamed_merged_and_deleted() {
         json!({ "category_id": coffee }),
     )
     .await;
-    assert_eq!(found["total"], 1);
+    assert_eq!(found["splits"].as_array().unwrap().len(), 1);
 
     let deleted = tool(&server, &bearer, "delete_category", json!({ "id": coffee })).await;
     assert_eq!(deleted["deleted"], coffee);
@@ -475,7 +475,7 @@ async fn tags_and_transactions_can_be_changed() {
         json!({ "tag_id": work }),
     )
     .await;
-    assert_eq!(tagged["total"], 1);
+    assert_eq!(tagged["splits"].as_array().unwrap().len(), 1);
     assert_eq!(tagged["splits"][0]["category"]["name"], "Eating out");
 
     let cleared = tool(

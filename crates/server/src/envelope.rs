@@ -1,6 +1,6 @@
 //! Response envelopes: `{ "data": ... }`, and `meta` on paginated lists.
 
-use saldo_app::page::Page;
+use saldo_app::page::{Page, Slice};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -24,6 +24,22 @@ pub struct ListMeta {
     pub total: i64,
 }
 
+/// A page of results that says whether more follow instead of a total, for
+/// lists too costly to count (the transaction list).
+#[derive(Debug, Serialize, ToSchema)]
+pub struct SliceList<T> {
+    pub data: Vec<T>,
+    pub meta: SliceMeta,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct SliceMeta {
+    pub page: u32,
+    pub per_page: u32,
+    /// Another page follows this one.
+    pub has_more: bool,
+}
+
 impl<T> Data<T> {
     pub fn new(data: T) -> Self {
         Self { data }
@@ -39,6 +55,19 @@ impl<T> From<Page<T>> for List<T> {
                 page: page.page,
                 per_page: page.per_page,
                 total: page.total,
+            },
+        }
+    }
+}
+
+impl<T> From<Slice<T>> for SliceList<T> {
+    fn from(slice: Slice<T>) -> Self {
+        Self {
+            data: slice.items,
+            meta: SliceMeta {
+                page: slice.page,
+                per_page: slice.per_page,
+                has_more: slice.has_more,
             },
         }
     }

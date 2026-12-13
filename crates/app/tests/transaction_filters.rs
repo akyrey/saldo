@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used)] // helpers below are test code that clippy does not see as tests
 
 //! The filters added in Phase 10: amount range, "no category", "no budget"
-//! and "has attachments", and that the page total always matches the IDs.
+//! and "has attachments", and that the count always matches the list.
 
 mod common;
 
@@ -86,11 +86,13 @@ async fn descriptions(
         .list(ctx, &filter, PageRequest::new(Some(1), Some(200)).unwrap())
         .await
         .unwrap();
+    let count = test.app.transactions.count(ctx, &filter).await.unwrap();
     assert_eq!(
-        page.total,
+        count,
         i64::try_from(page.items.len()).unwrap(),
-        "total must count the same groups as the page"
+        "count must match the same groups as the list"
     );
+    assert!(!page.has_more);
     let mut names: Vec<_> = page
         .items
         .iter()

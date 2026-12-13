@@ -92,13 +92,21 @@ async fn another_household_cannot_read_or_write() {
             .total,
         0
     );
-    assert_eq!(
+    assert!(
         test.app
             .transactions
             .list(&b, &TransactionFilter::default(), PageRequest::default())
             .await
             .unwrap()
-            .total,
+            .items
+            .is_empty()
+    );
+    assert_eq!(
+        test.app
+            .transactions
+            .count(&b, &TransactionFilter::default())
+            .await
+            .unwrap(),
         0
     );
     assert_eq!(

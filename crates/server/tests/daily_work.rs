@@ -114,7 +114,7 @@ async fn bulk_update_and_delete_over_http() {
     assert_eq!(deleted.status, StatusCode::OK, "{}", deleted.body);
     assert_eq!(deleted.body["data"]["deleted"], 2);
     let list = server.get("/api/v1/transactions", &auth).await;
-    assert_eq!(list.body["meta"]["total"], 0);
+    assert_eq!(list.body["data"].as_array().unwrap().len(), 0);
 }
 
 #[tokio::test]

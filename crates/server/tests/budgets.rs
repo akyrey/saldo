@@ -163,5 +163,5 @@ async fn budgets_limits_and_budgeted_withdrawals_over_http() {
     let filtered = server
         .get(&format!("/api/v1/transactions?budget_id={id}"), &auth)
         .await;
-    assert_eq!(filtered.body["meta"]["total"], 0);
+    assert_eq!(filtered.body["data"].as_array().unwrap().len(), 0);
 }

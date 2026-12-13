@@ -9980,6 +9980,7 @@
           "transactions"
         ],
         "summary": "Groups with at least one matching split, newest first.",
+        "description": "`meta.has_more` says whether another page follows; the list has no total\n(counting reads every match).",
         "operationId": "list_transactions",
         "parameters": [
           {
@@ -10146,7 +10147,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/List_TransactionGroupView"
+                  "$ref": "#/components/schemas/SliceList_TransactionGroupView"
                 }
               }
             }
@@ -21177,60 +21178,6 @@
           }
         }
       },
-      "List_TransactionGroupView": {
-        "type": "object",
-        "description": "A page of results.",
-        "required": [
-          "data",
-          "meta"
-        ],
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "required": [
-                "id",
-                "created_at",
-                "updated_at",
-                "splits"
-              ],
-              "properties": {
-                "created_at": {
-                  "type": "string"
-                },
-                "created_by_user_id": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "id": {
-                  "type": "string"
-                },
-                "splits": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/SplitView"
-                  }
-                },
-                "title": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "updated_at": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "meta": {
-            "$ref": "#/components/schemas/ListMeta"
-          }
-        }
-      },
       "List_TransactionTemplateView": {
         "type": "object",
         "description": "A page of results.",
@@ -23371,6 +23318,84 @@
           "needed": {
             "type": "boolean",
             "description": "True while no user exists."
+          }
+        }
+      },
+      "SliceList_TransactionGroupView": {
+        "type": "object",
+        "description": "A page of results that says whether more follow instead of a total, for\nlists too costly to count (the transaction list).",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "created_at",
+                "updated_at",
+                "splits"
+              ],
+              "properties": {
+                "created_at": {
+                  "type": "string"
+                },
+                "created_by_user_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "splits": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SplitView"
+                  }
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "updated_at": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/SliceMeta"
+          }
+        }
+      },
+      "SliceMeta": {
+        "type": "object",
+        "required": [
+          "page",
+          "per_page",
+          "has_more"
+        ],
+        "properties": {
+          "has_more": {
+            "type": "boolean",
+            "description": "Another page follows this one."
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "per_page": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         }
       },

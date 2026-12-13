@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fetchAllPages, pageCount } from "./pagination";
+import { fetchAllPages } from "./pagination";
 
 describe("fetchAllPages", () => {
   it("keeps fetching until it has the total", async () => {
@@ -18,12 +18,5 @@ describe("fetchAllPages", () => {
     const fetchPage = () =>
       Promise.resolve({ data: [], meta: { page: 1, per_page: 50, total: 9 } });
     expect(await fetchAllPages(fetchPage)).toEqual([]);
-  });
-});
-
-describe("pageCount", () => {
-  it("rounds up and is at least one", () => {
-    expect(pageCount({ page: 1, per_page: 50, total: 0 })).toBe(1);
-    expect(pageCount({ page: 1, per_page: 50, total: 101 })).toBe(3);
   });
 });

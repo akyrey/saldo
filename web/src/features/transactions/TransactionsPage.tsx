@@ -13,7 +13,6 @@ import { reportFilters } from "@/features/reports/report-model";
 import type { PresetView } from "@/features/saved-views/SavedViewChips";
 import { SavedViewChips } from "@/features/saved-views/SavedViewChips";
 import { byId } from "@/features/shared/lookup";
-import { pageCount } from "@/features/shared/pagination";
 import { tagsQuery } from "@/features/tags/queries";
 import { TemplatePicker } from "@/features/templates/TemplatePicker";
 import { BulkBar } from "./BulkBar";
@@ -123,7 +122,6 @@ export function TransactionsPage() {
       <QueryState isPending={list.isPending} error={list.error} />
       {list.data ? (
         <>
-          <p className="mb-2 text-sm text-muted-foreground">{list.data.meta.total} transactions</p>
           <TransactionTable
             groups={list.data.data}
             accounts={byId(accounts.data)}
@@ -132,7 +130,7 @@ export function TransactionsPage() {
           />
           <Pager
             page={list.data.meta.page}
-            pages={pageCount(list.data.meta)}
+            hasNext={list.data.meta.has_more}
             onPage={(page) =>
               void navigate({ search: (prev) => ({ ...prev, page: page > 1 ? page : undefined }) })
             }

@@ -25,7 +25,6 @@ import { categoriesQuery } from "@/features/categories/queries";
 import { CreditCardPanel } from "@/features/credit-cards/CreditCardPanel";
 import { MealVoucherPanel } from "@/features/meal-vouchers/MealVoucherPanel";
 import { byId } from "@/features/shared/lookup";
-import { pageCount } from "@/features/shared/pagination";
 import { StatementImportsHistory } from "@/features/statements/StatementImportsHistory";
 import { Pager } from "@/features/transactions/Pager";
 import { transactionsQuery } from "@/features/transactions/queries";
@@ -205,7 +204,7 @@ export function AccountDetailPage() {
           />
           <Pager
             page={transactions.data.meta.page}
-            pages={pageCount(transactions.data.meta)}
+            hasNext={transactions.data.meta.has_more}
             onPage={(next) =>
               void navigate({ search: (prev) => ({ ...prev, page: next > 1 ? next : undefined }) })
             }

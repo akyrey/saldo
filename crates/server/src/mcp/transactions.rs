@@ -92,9 +92,9 @@ pub async fn search(state: &AppState, ctx: &HouseholdCtx, args: SearchArgs) -> T
         })
         .collect();
     Ok(json!({
-        "total": found.total,
         "page": found.page,
         "per_page": found.per_page,
+        "has_more": found.has_more,
         "splits": rows,
     }))
 }

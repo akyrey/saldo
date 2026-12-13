@@ -50,6 +50,11 @@ impl PageRequest {
         i64::from(self.per_page)
     }
 
+    /// One more than the page holds, to learn whether another page follows.
+    pub(crate) fn limit_and_one(&self) -> i64 {
+        self.limit() + 1
+    }
+
     pub(crate) fn offset(&self) -> i64 {
         i64::from(self.page - 1) * i64::from(self.per_page)
     }
@@ -87,9 +92,47 @@ impl<T> Page<T> {
     }
 }
 
+/// One page of results that knows only whether more follow, for lists too
+/// costly to count (the transaction list: a count reads every match).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Slice<T> {
+    pub items: Vec<T>,
+    pub page: u32,
+    pub per_page: u32,
+    pub has_more: bool,
+}
+
+impl<T> Slice<T> {
+    /// `rows` were fetched with [`PageRequest::limit_and_one`]: one row past
+    /// the page means another page follows; the extra row is dropped.
+    pub fn from_rows(rows: Vec<T>, request: PageRequest) -> Self {
+        let per_page = usize::try_from(request.per_page).unwrap_or(usize::MAX);
+        let has_more = rows.len() > per_page;
+        Self {
+            items: rows.into_iter().take(per_page).collect(),
+            page: request.page,
+            per_page: request.per_page,
+            has_more,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn slice_drops_the_extra_row_and_says_more_follow() {
+        let request = PageRequest::new(Some(2), Some(2)).unwrap();
+        assert_eq!(request.limit_and_one(), 3);
+        let more = Slice::from_rows(vec![1, 2, 3], request);
+        assert_eq!(
+            (more.items, more.has_more, more.page),
+            (vec![1, 2], true, 2)
+        );
+        let last = Slice::from_rows(vec![1, 2], request);
+        assert_eq!((last.items, last.has_more), (vec![1, 2], false));
+    }
 
     #[test]
     fn defaults_to_first_page_of_fifty() {

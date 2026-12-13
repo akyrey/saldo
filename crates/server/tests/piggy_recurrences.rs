@@ -170,7 +170,7 @@ async fn recurrence_crud_fire_and_preview_over_http() {
         first.body["data"]["group"]["id"]
     );
     let transactions = server.get("/api/v1/transactions", &auth).await;
-    assert_eq!(transactions.body["meta"]["total"], 1);
+    assert_eq!(transactions.body["data"].as_array().unwrap().len(), 1);
 
     // Without a date: the household's today (the test clock says 2026-11-13).
     let today = server
@@ -253,7 +253,7 @@ async fn the_runner_fires_due_recurrences_and_wakes_listeners() {
     assert_eq!(run_once(&state).await.unwrap(), 0);
     assert!(!woken.has_changed().unwrap());
     let transactions = server.get("/api/v1/transactions", &auth).await;
-    assert_eq!(transactions.body["meta"]["total"], 3);
+    assert_eq!(transactions.body["data"].as_array().unwrap().len(), 3);
 }
 
 #[tokio::test]

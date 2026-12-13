@@ -68,7 +68,7 @@ async fn reconciles_an_account_over_the_api() {
     let unreconciled = server
         .get("/api/v1/transactions?reconciled=false", &auth)
         .await;
-    assert_eq!(unreconciled.body["meta"]["total"], 0);
+    assert_eq!(unreconciled.body["data"].as_array().unwrap().len(), 0);
     let list = server.get(&base, &auth).await;
     assert_eq!(list.body["meta"]["total"], 1);
 
@@ -81,7 +81,7 @@ async fn reconciles_an_account_over_the_api() {
     let unreconciled = server
         .get("/api/v1/transactions?reconciled=false", &auth)
         .await;
-    assert_eq!(unreconciled.body["meta"]["total"], 1);
+    assert_eq!(unreconciled.body["data"].as_array().unwrap().len(), 1);
 }
 
 /// The web editor does not send `reconciled`; saving must not clear it.

@@ -1,24 +1,29 @@
 import { Button } from "@/components/ui/button";
 
+/**
+ * Previous/next buttons. `pages` is shown when the list knows its total;
+ * the transaction list does not (counting it is slow), so it passes only
+ * whether another page follows.
+ */
 export function Pager({
   page,
+  hasNext,
   pages,
   onPage,
 }: {
   page: number;
-  pages: number;
+  hasNext: boolean;
+  pages?: number;
   onPage: (page: number) => void;
 }) {
-  if (pages <= 1) return null;
+  if (page <= 1 && !hasNext) return null;
   return (
     <nav aria-label="Pages" className="mt-4 flex items-center justify-center gap-2 text-sm">
       <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>
         Previous
       </Button>
-      <span>
-        Page {page} of {pages}
-      </span>
-      <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => onPage(page + 1)}>
+      <span>{pages === undefined ? `Page ${page}` : `Page ${page} of ${pages}`}</span>
+      <Button variant="outline" size="sm" disabled={!hasNext} onClick={() => onPage(page + 1)}>
         Next
       </Button>
     </nav>

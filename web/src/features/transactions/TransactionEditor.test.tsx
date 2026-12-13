@@ -107,7 +107,7 @@ function renderEditor(
         splits: [{ ...split("s1", "checking", "food", "3.00"), description: "Groceries" }],
       },
     ],
-    meta: { total: 1, page: 1, per_page: 50 },
+    meta: { has_more: false, page: 1, per_page: 50 },
   });
   queryClient.setQueryData(currenciesQuery.queryKey, [
     { code: "EUR", name: "Euro", symbol: "€", decimal_places: 2 },

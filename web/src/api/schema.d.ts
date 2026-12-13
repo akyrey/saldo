@@ -2182,7 +2182,11 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Groups with at least one matching split, newest first. */
+    /**
+     * Groups with at least one matching split, newest first.
+     * @description `meta.has_more` says whether another page follows; the list has no total
+     *     (counting reads every match).
+     */
     get: operations["list_transactions"];
     put?: never;
     /**
@@ -5464,18 +5468,6 @@ export interface components {
       meta: components["schemas"]["ListMeta"];
     };
     /** @description A page of results. */
-    List_TransactionGroupView: {
-      data: {
-        created_at: string;
-        created_by_user_id?: string | null;
-        id: string;
-        splits: components["schemas"]["SplitView"][];
-        title?: string | null;
-        updated_at: string;
-      }[];
-      meta: components["schemas"]["ListMeta"];
-    };
-    /** @description A page of results. */
     List_TransactionTemplateView: {
       data: {
         created_at: string;
@@ -6186,6 +6178,29 @@ export interface components {
     SetupStatus: {
       /** @description True while no user exists. */
       needed: boolean;
+    };
+    /**
+     * @description A page of results that says whether more follow instead of a total, for
+     *     lists too costly to count (the transaction list).
+     */
+    SliceList_TransactionGroupView: {
+      data: {
+        created_at: string;
+        created_by_user_id?: string | null;
+        id: string;
+        splits: components["schemas"]["SplitView"][];
+        title?: string | null;
+        updated_at: string;
+      }[];
+      meta: components["schemas"]["SliceMeta"];
+    };
+    SliceMeta: {
+      /** @description Another page follows this one. */
+      has_more: boolean;
+      /** Format: int32 */
+      page: number;
+      /** Format: int32 */
+      per_page: number;
     };
     /** @description The upload form (documentation only; the handler reads the parts). */
     SourceForm: {
@@ -12861,7 +12876,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["List_TransactionGroupView"];
+          "application/json": components["schemas"]["SliceList_TransactionGroupView"];
         };
       };
       401: {
