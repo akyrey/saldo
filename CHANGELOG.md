@@ -4,6 +4,8 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-13
+
 ### Changed
 
 - The transaction list opens fast even right after a server update: it reads only the transactions on screen instead of the whole ledger. It no longer shows how many transactions match; the pager shows the page number with Previous and Next.
