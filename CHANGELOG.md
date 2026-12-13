@@ -4,6 +4,16 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-13
+
+### Added
+
+- A budget's page lists the transactions of its current limit, with a picker for its other limits and a link that opens the same list on the Transactions page.
+
+### Security
+
+- The email library lettre 0.11.26 fixes RUSTSEC-2026-0665 to RUSTSEC-2026-0669; serde and ecdsa move off yanked releases.
+
 ## [0.29.0] - 2026-12-13
 
 ### Changed
