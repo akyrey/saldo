@@ -42,6 +42,13 @@ impl SplitKind {
             }),
         }
     }
+
+    /// Whether a split of this kind may be booked on a budget: money spent
+    /// (a withdrawal) or money coming back for it (a deposit, such as a friend
+    /// repaying a lunch). Transfers and equity moves never count.
+    pub fn takes_budget(self) -> bool {
+        matches!(self, SplitKind::Withdrawal | SplitKind::Deposit)
+    }
 }
 
 #[cfg(test)]
@@ -149,6 +156,15 @@ mod tests {
             }
         }
         assert_eq!(checked, 36);
+    }
+
+    #[test]
+    fn only_withdrawals_and_deposits_take_a_budget() {
+        assert!(SplitKind::Withdrawal.takes_budget());
+        assert!(SplitKind::Deposit.takes_budget());
+        assert!(!SplitKind::Transfer.takes_budget());
+        assert!(!SplitKind::OpeningBalance.takes_budget());
+        assert!(!SplitKind::Reconciliation.takes_budget());
     }
 
     #[test]

@@ -6,6 +6,7 @@ use chrono::NaiveDate;
 
 use crate::currency::CurrencyCode;
 use crate::error::MoneyError;
+use crate::kind::SplitKind;
 use crate::money::Money;
 use crate::period::{DateRange, Period};
 
@@ -47,8 +48,9 @@ pub struct Limit {
     pub amount: Money,
 }
 
-/// One withdrawal booked on a budget: its date, amount and optional
-/// foreign amount.
+/// One split booked on a budget: its date, amount and optional foreign
+/// amount, signed. A withdrawal spends (positive); a deposit gives money
+/// back (negative), so spent can drop below zero.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Spend {
     pub date: NaiveDate,
@@ -57,6 +59,30 @@ pub struct Spend {
 }
 
 impl Spend {
+    /// The spend of a split of `kind` with these (positive) amounts: as they
+    /// are for a withdrawal, negated for a deposit, `None` for a kind that
+    /// takes no budget.
+    pub fn booked(
+        kind: SplitKind,
+        date: NaiveDate,
+        amount: Money,
+        foreign_amount: Option<Money>,
+    ) -> Option<Spend> {
+        match kind {
+            SplitKind::Withdrawal => Some(Spend {
+                date,
+                amount,
+                foreign_amount,
+            }),
+            SplitKind::Deposit => Some(Spend {
+                date,
+                amount: amount.negated(),
+                foreign_amount: foreign_amount.map(|f| f.negated()),
+            }),
+            SplitKind::Transfer | SplitKind::OpeningBalance | SplitKind::Reconciliation => None,
+        }
+    }
+
     /// The amount in `currency`: the amount itself, or the foreign amount
     /// when that is in `currency`; `None` when neither is.
     fn in_currency(&self, currency: CurrencyCode) -> Option<Money> {
@@ -228,6 +254,60 @@ mod tests {
             ..in_usd
         };
         assert_eq!(not_counted(&in_eur.range, &[in_eur, october], &spends), 1);
+    }
+
+    #[test]
+    fn a_deposit_is_a_negative_spend_and_other_kinds_none() {
+        let usd = code("USD");
+        let day = d(2026, 11, 5);
+        let withdrawal = Spend::booked(SplitKind::Withdrawal, day, eur(500), None);
+        assert_eq!(withdrawal, Some(spend(day, eur(500))));
+        let deposit = Spend::booked(
+            SplitKind::Deposit,
+            day,
+            Money::new(220, usd),
+            Some(eur(200)),
+        );
+        assert_eq!(
+            deposit,
+            Some(Spend {
+                date: day,
+                amount: Money::new(-220, usd),
+                foreign_amount: Some(eur(-200)),
+            })
+        );
+        assert_eq!(
+            Spend::booked(SplitKind::Transfer, day, eur(500), None),
+            None
+        );
+        assert_eq!(
+            Spend::booked(SplitKind::OpeningBalance, day, eur(500), None),
+            None
+        );
+        assert_eq!(
+            Spend::booked(SplitKind::Reconciliation, day, eur(500), None),
+            None
+        );
+    }
+
+    #[test]
+    fn deposits_reduce_spent_below_zero_too() {
+        let spends = [
+            spend(d(2026, 11, 1), eur(3_000)),
+            spend(d(2026, 11, 2), eur(-2_000)), // repaid
+            spend(d(2026, 12, 3), eur(-1_500)), // repaid in a later month
+        ];
+        assert_eq!(
+            spent(&month(2026, 11), code("EUR"), &spends).unwrap(),
+            eur(1_000)
+        );
+        let december = spent(&month(2026, 12), code("EUR"), &spends).unwrap();
+        assert_eq!(december, eur(-1_500));
+        let limit = Limit {
+            range: month(2026, 12),
+            amount: eur(10_000),
+        };
+        assert_eq!(available(&limit, december).unwrap(), eur(11_500));
     }
 
     #[test]
