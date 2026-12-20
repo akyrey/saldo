@@ -22,7 +22,8 @@ pub struct ReportFilter {
     pub no_category: bool,
     pub tag_id: Option<TagId>,
     pub budget_id: Option<BudgetId>,
-    /// Withdrawals without a budget (deposits never take one).
+    /// Withdrawals without a budget (a deposit without one is not
+    /// unbudgeted spending).
     pub no_budget: bool,
     pub bill_id: Option<BillId>,
     /// Text searched in split descriptions and the group title.

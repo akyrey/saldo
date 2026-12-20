@@ -186,7 +186,7 @@ async fn clears_a_category_and_skips_groups_already_matching() {
 }
 
 #[tokio::test]
-async fn budgets_go_on_withdrawals_only() {
+async fn budgets_go_on_withdrawals_and_deposits_only() {
     let (test, setup) = with_household().await;
     let ctx = setup.ctx;
     let seed = seed(&test, &ctx).await;
@@ -206,18 +206,17 @@ async fn budgets_go_on_withdrawals_only() {
         .await
         .unwrap();
 
-    assert_eq!(result.updated.len(), 1);
-    assert_eq!(
-        result.unchanged, 2,
-        "the deposit and transfer are left alone"
-    );
+    assert_eq!(result.updated.len(), 2);
+    assert_eq!(result.unchanged, 1, "the transfer is left alone");
     let withdrawal = reload(&test, &ctx, &seed.groups[0].id).await;
     assert_eq!(
         withdrawal.splits[0].budget_id,
         Some(seed.budget.to_string())
     );
     let deposit = reload(&test, &ctx, &seed.groups[1].id).await;
-    assert_eq!(deposit.splits[0].budget_id, None);
+    assert_eq!(deposit.splits[0].budget_id, Some(seed.budget.to_string()));
+    let transfer = reload(&test, &ctx, &seed.groups[2].id).await;
+    assert_eq!(transfer.splits[0].budget_id, None);
 }
 
 #[tokio::test]

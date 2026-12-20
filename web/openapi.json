@@ -6067,7 +6067,7 @@
         "tags": [
           "reports"
         ],
-        "summary": "Per budget: limits starting in each interval and withdrawals booked on it.",
+        "summary": "Per budget: limits starting in each interval and what was spent on it\n(withdrawals minus deposits booked on it).",
         "operationId": "budget_vs_actual",
         "parameters": [
           {
@@ -12118,7 +12118,7 @@
       },
       "BudgetLimitView": {
         "type": "object",
-        "description": "A budget limit with what it received from the limit before it, what was\nspent against it (withdrawals booked on the budget, dated inside the\nlimit, in its currency or with a foreign amount in it) and what is left:\n`amount + carried - spent`, negative when overspent.",
+        "description": "A budget limit with what it received from the limit before it, what was\nspent against it (withdrawals booked on the budget minus deposits booked\non it, dated inside the limit, in its currency or with a foreign amount in\nit; below zero when more came back than was spent) and what is left:\n`amount + carried - spent`, negative when overspent.",
         "required": [
           "id",
           "budget_id",
@@ -12161,7 +12161,7 @@
           },
           "not_counted": {
             "type": "integer",
-            "description": "How many withdrawals booked on the budget inside these dates no limit\ncounts: they have no amount in this currency (nor in that of another\nlimit for their date).",
+            "description": "How many withdrawals and deposits booked on the budget inside these dates no limit\ncounts: they have no amount in this currency (nor in that of another\nlimit for their date).",
             "minimum": 0
           },
           "notes": {
@@ -12232,7 +12232,7 @@
       },
       "BudgetReport": {
         "type": "object",
-        "description": "Per budget: the limits starting in each interval (budgeted) and the\nwithdrawals booked on it (spent). `budget_id: null` is spending without\na budget.",
+        "description": "Per budget: the limits starting in each interval (budgeted) and the\nwithdrawals minus deposits booked on it (spent). `budget_id: null` is\nwithdrawals without a budget.",
         "required": [
           "range",
           "currencies"
@@ -14581,7 +14581,7 @@
         "properties": {
           "data": {
             "type": "object",
-            "description": "A budget limit with what it received from the limit before it, what was\nspent against it (withdrawals booked on the budget, dated inside the\nlimit, in its currency or with a foreign amount in it) and what is left:\n`amount + carried - spent`, negative when overspent.",
+            "description": "A budget limit with what it received from the limit before it, what was\nspent against it (withdrawals booked on the budget minus deposits booked\non it, dated inside the limit, in its currency or with a foreign amount in\nit; below zero when more came back than was spent) and what is left:\n`amount + carried - spent`, negative when overspent.",
             "required": [
               "id",
               "budget_id",
@@ -14624,7 +14624,7 @@
               },
               "not_counted": {
                 "type": "integer",
-                "description": "How many withdrawals booked on the budget inside these dates no limit\ncounts: they have no amount in this currency (nor in that of another\nlimit for their date).",
+                "description": "How many withdrawals and deposits booked on the budget inside these dates no limit\ncounts: they have no amount in this currency (nor in that of another\nlimit for their date).",
                 "minimum": 0
               },
               "notes": {
@@ -14655,7 +14655,7 @@
         "properties": {
           "data": {
             "type": "object",
-            "description": "Per budget: the limits starting in each interval (budgeted) and the\nwithdrawals booked on it (spent). `budget_id: null` is spending without\na budget.",
+            "description": "Per budget: the limits starting in each interval (budgeted) and the\nwithdrawals minus deposits booked on it (spent). `budget_id: null` is\nwithdrawals without a budget.",
             "required": [
               "range",
               "currencies"
@@ -20269,7 +20269,7 @@
             "type": "array",
             "items": {
               "type": "object",
-              "description": "A budget limit with what it received from the limit before it, what was\nspent against it (withdrawals booked on the budget, dated inside the\nlimit, in its currency or with a foreign amount in it) and what is left:\n`amount + carried - spent`, negative when overspent.",
+              "description": "A budget limit with what it received from the limit before it, what was\nspent against it (withdrawals booked on the budget minus deposits booked\non it, dated inside the limit, in its currency or with a foreign amount in\nit; below zero when more came back than was spent) and what is left:\n`amount + carried - spent`, negative when overspent.",
               "required": [
                 "id",
                 "budget_id",
@@ -20312,7 +20312,7 @@
                 },
                 "not_counted": {
                   "type": "integer",
-                  "description": "How many withdrawals booked on the budget inside these dates no limit\ncounts: they have no amount in this currency (nor in that of another\nlimit for their date).",
+                  "description": "How many withdrawals and deposits booked on the budget inside these dates no limit\ncounts: they have no amount in this currency (nor in that of another\nlimit for their date).",
                   "minimum": 0
                 },
                 "notes": {
@@ -24331,7 +24331,7 @@
               "null"
             ],
             "format": "uuid",
-            "description": "Withdrawals only."
+            "description": "Withdrawals and deposits only."
           },
           "category_id": {
             "type": [

@@ -2,7 +2,9 @@
 //! the conversions between them, stored rows and `saldo-core` types.
 
 use chrono::NaiveDate;
-use saldo_core::{AutoBudget, AutoBudgetType, Carry, DateRange, Limit, Money, Period, Spend};
+use saldo_core::{
+    AutoBudget, AutoBudgetType, Carry, DateRange, Limit, Money, Period, Spend, SplitKind,
+};
 use serde::Serialize;
 use sqlx::SqliteConnection;
 
@@ -40,8 +42,9 @@ pub struct AutoBudgetView {
 }
 
 /// A budget limit with what it received from the limit before it, what was
-/// spent against it (withdrawals booked on the budget, dated inside the
-/// limit, in its currency or with a foreign amount in it) and what is left:
+/// spent against it (withdrawals booked on the budget minus deposits booked
+/// on it, dated inside the limit, in its currency or with a foreign amount in
+/// it; below zero when more came back than was spent) and what is left:
 /// `amount + carried - spent`, negative when overspent.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
 pub struct BudgetLimitView {
@@ -56,7 +59,7 @@ pub struct BudgetLimitView {
     pub carried: String,
     pub spent: String,
     pub available: String,
-    /// How many withdrawals booked on the budget inside these dates no limit
+    /// How many withdrawals and deposits booked on the budget inside these dates no limit
     /// counts: they have no amount in this currency (nor in that of another
     /// limit for their date).
     pub not_counted: usize,
@@ -144,11 +147,15 @@ pub(crate) fn core_spends(rows: &[SpendRow]) -> Result<Vec<Spend>, AppError> {
                 (Some(minor), Some(code)) => Some(Money::new(minor, parse_stored(code)?)),
                 _ => None,
             };
-            Ok(Spend {
-                date: parse_stored(&row.date)?,
-                amount: Money::new(row.amount_minor, parse_stored(&row.currency_code)?),
-                foreign_amount,
-            })
+            let kind = if row.is_deposit {
+                SplitKind::Deposit
+            } else {
+                SplitKind::Withdrawal
+            };
+            let amount = Money::new(row.amount_minor, parse_stored(&row.currency_code)?);
+            // `booked` gives a deposit back as a negative spend.
+            Spend::booked(kind, parse_stored(&row.date)?, amount, foreign_amount)
+                .ok_or_else(|| AppError::Internal("budget spend of another kind".into()))
         })
         .collect()
 }

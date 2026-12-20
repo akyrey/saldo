@@ -205,7 +205,8 @@ pub async fn by_tag(
     Ok(Json(Data::new(report)))
 }
 
-/// Per budget: limits starting in each interval and withdrawals booked on it.
+/// Per budget: limits starting in each interval and what was spent on it
+/// (withdrawals minus deposits booked on it).
 #[utoipa::path(get, path = "/reports/budget-vs-actual", tag = "reports", params(ReportParams),
     responses((status = 200, body = Data<BudgetReport>), (status = 422, body = ErrorEnvelope)), security(("bearer" = []), ("cookie" = [])))]
 pub async fn budget_vs_actual(

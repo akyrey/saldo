@@ -1,11 +1,17 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT date, amount_minor, currency_code, foreign_amount_minor, foreign_currency_code\n         FROM splits\n         WHERE household_id = ? AND budget_id = ? AND kind = 'withdrawal' AND date >= ? AND date <= ?",
+  "query": "SELECT kind = 'deposit' AS \"is_deposit!: bool\", date, amount_minor, currency_code,\n                  foreign_amount_minor, foreign_currency_code\n           FROM splits\n           WHERE household_id = ? AND budget_id = ? AND kind IN ('withdrawal', 'deposit')\n             AND date >= ? AND date <= ?",
   "describe": {
     "columns": [
       {
-        "name": "date",
+        "name": "is_deposit!: bool",
         "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "date",
+        "ordinal": 1,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -16,7 +22,7 @@
       },
       {
         "name": "amount_minor",
-        "ordinal": 1,
+        "ordinal": 2,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -27,7 +33,7 @@
       },
       {
         "name": "currency_code",
-        "ordinal": 2,
+        "ordinal": 3,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -38,7 +44,7 @@
       },
       {
         "name": "foreign_amount_minor",
-        "ordinal": 3,
+        "ordinal": 4,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -49,7 +55,7 @@
       },
       {
         "name": "foreign_currency_code",
-        "ordinal": 4,
+        "ordinal": 5,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -66,9 +72,10 @@
       false,
       false,
       false,
+      false,
       true,
       true
     ]
   },
-  "hash": "889dc68ff940642018037677ab44f49438fdb65efeb0129422732b66dfc60688"
+  "hash": "1558163517b288bae130a74f2cb75e1a7d24604cd7e701a7240bcc62e31c48dc"
 }

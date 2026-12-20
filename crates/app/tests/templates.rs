@@ -266,8 +266,11 @@ async fn budgets_fit_withdrawals_only_and_accounts_must_form_the_kind() {
         budget_id: Some(budget.id.parse().unwrap()),
         ..Default::default()
     };
-    let deposit = create(&f, template("D", "deposit", vec![with_budget.clone()])).await;
-    assert_eq!(invalid_field(deposit), "splits[0].budget_id");
+    let transfer = create(&f, template("T", "transfer", vec![with_budget.clone()])).await;
+    assert_eq!(invalid_field(transfer), "splits[0].budget_id");
+    create(&f, template("D", "deposit", vec![with_budget.clone()]))
+        .await
+        .unwrap();
     create(&f, template("W", "withdrawal", vec![with_budget]))
         .await
         .unwrap();

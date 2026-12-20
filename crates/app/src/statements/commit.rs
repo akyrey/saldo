@@ -246,11 +246,15 @@ impl StatementService {
             .collect::<Result<Vec<_>, _>>()?;
         let splits = match &like {
             Some((id, found)) => {
-                let is_withdrawal = account_type(conn, &household_id, &counterparty)
-                    .await?
-                    .as_deref()
-                    == Some("expense");
-                reference::apply(conn, id, found, is_withdrawal, splits).await?
+                // An expense counterparty makes a withdrawal, a revenue one a
+                // deposit: both may have a budget.
+                let takes_budget = matches!(
+                    account_type(conn, &household_id, &counterparty)
+                        .await?
+                        .as_deref(),
+                    Some("expense" | "revenue")
+                );
+                reference::apply(conn, id, found, takes_budget, splits).await?
             }
             None => splits,
         };

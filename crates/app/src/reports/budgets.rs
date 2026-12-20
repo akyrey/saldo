@@ -1,5 +1,5 @@
 //! Budget vs actual: per budget, the limits that start in each interval and
-//! the withdrawals booked on it.
+//! what was spent on it (withdrawals minus deposits booked on it).
 
 use sqlx::SqliteConnection;
 
@@ -13,7 +13,7 @@ impl ReportService {
     /// Budgeted and spent per budget, interval and currency. A limit counts
     /// in the interval its start date falls in; spending is filtered by the
     /// scope, limits are not (budgets belong to the household). Each
-    /// withdrawal counts once, in one currency: see [`spent_rows`].
+    /// withdrawal or deposit counts once, in one currency: see [`spent_rows`].
     pub async fn budget_vs_actual(
         &self,
         ctx: &HouseholdCtx,
@@ -65,7 +65,9 @@ impl ReportService {
     }
 }
 
-/// The withdrawals per day, currency and budget. One with a foreign amount
+/// The spending per day, currency and budget: withdrawals, minus deposits
+/// booked on a budget (a deposit without one is not unbudgeted spending).
+/// One with a foreign amount
 /// counts in the currency of its budget's limit for that date, so the report
 /// agrees with the limit; without such a limit, in the primary currency when
 /// either amount is in it. Anything else counts in its own currency.
@@ -88,14 +90,17 @@ async fn spent_rows(
                  ELSE s.foreign_currency_code = (SELECT primary_currency FROM households WHERE id = ?1)
                END AS use_foreign
              FROM splits s
-             WHERE s.household_id = ?1 AND s.date >= ?2 AND s.date <= ?3 AND s.kind = 'withdrawal'
+             WHERE s.household_id = ?1 AND s.date >= ?2 AND s.date <= ?3
+               AND (s.kind = 'withdrawal' OR (s.kind = 'deposit' AND s.budget_id IS NOT NULL))
                AND (?4 IS NULL OR EXISTS (SELECT 1 FROM accounts a WHERE a.household_id = s.household_id
                      AND a.id IN (s.source_account_id, s.destination_account_id) AND a.owner_user_id = ?4))
            )
            SELECT s.date AS "date!",
                   CASE WHEN s.use_foreign THEN s.foreign_currency_code ELSE s.currency_code END AS "currency!: String",
                   b.id AS "key?", b.name AS "name?",
-                  SUM(CASE WHEN s.use_foreign THEN s.foreign_amount_minor ELSE s.amount_minor END) AS "spent!: i64"
+                  SUM(CASE WHEN s.kind = 'deposit' THEN -1 ELSE 1 END
+                      * CASE WHEN s.use_foreign THEN s.foreign_amount_minor ELSE s.amount_minor END)
+                      AS "spent!: i64"
            FROM spends s LEFT JOIN budgets b ON b.id = s.budget_id AND b.household_id = s.household_id
            GROUP BY 1, 2, 3"#,
         household_id,

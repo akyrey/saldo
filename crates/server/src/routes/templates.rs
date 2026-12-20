@@ -52,7 +52,7 @@ pub struct TransactionTemplateSplitRequest {
     pub foreign_amount: Option<String>,
     pub foreign_currency: Option<String>,
     pub category_id: Option<Uuid>,
-    /// Withdrawals only.
+    /// Withdrawals and deposits only.
     pub budget_id: Option<Uuid>,
     pub bill_id: Option<Uuid>,
     #[serde(default)]

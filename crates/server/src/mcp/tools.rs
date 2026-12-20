@@ -155,8 +155,9 @@ fn describe(name: &str) -> (&'static str, Value) {
             report_schema(),
         ),
         "budget_vs_actual" => (
-            "Per budget: amount budgeted and spent per interval and in total. An expense with a \
-             foreign amount counts in the currency of the budget's limit, or else in the primary \
+            "Per budget: amount budgeted and spent per interval and in total. Spent is \
+             withdrawals minus deposits booked on the budget (money paid back), so it can be \
+             negative. An expense with a foreign amount counts in the currency of the budget's limit, or else in the primary \
              currency.",
             report_schema(),
         ),
@@ -251,7 +252,7 @@ fn describe_write(name: &str) -> (&'static str, Value) {
             "Sets the category or budget, or adds or removes tags, on every split of 1 to 200 \
              transaction groups (`group_id` from search_transactions), all or nothing. A field \
              left out is kept; `null` clears the category or budget. The budget is set only on \
-             withdrawals. Rules run on each changed group, as for an edit by hand.",
+             withdrawals and deposits. Rules run on each changed group, as for an edit by hand.",
             object(
                 json!({
                     "group_ids": {

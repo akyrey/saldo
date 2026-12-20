@@ -1385,7 +1385,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Per budget: limits starting in each interval and withdrawals booked on it. */
+    /**
+     * Per budget: limits starting in each interval and what was spent on it
+     *     (withdrawals minus deposits booked on it).
+     */
     get: operations["budget_vs_actual"];
     put?: never;
     post?: never;
@@ -2687,8 +2690,9 @@ export interface components {
     };
     /**
      * @description A budget limit with what it received from the limit before it, what was
-     *     spent against it (withdrawals booked on the budget, dated inside the
-     *     limit, in its currency or with a foreign amount in it) and what is left:
+     *     spent against it (withdrawals booked on the budget minus deposits booked
+     *     on it, dated inside the limit, in its currency or with a foreign amount in
+     *     it; below zero when more came back than was spent) and what is left:
      *     `amount + carried - spent`, negative when overspent.
      */
     BudgetLimitView: {
@@ -2705,7 +2709,7 @@ export interface components {
       end_date: string;
       id: string;
       /**
-       * @description How many withdrawals booked on the budget inside these dates no limit
+       * @description How many withdrawals and deposits booked on the budget inside these dates no limit
        *     counts: they have no amount in this currency (nor in that of another
        *     limit for their date).
        */
@@ -2728,8 +2732,8 @@ export interface components {
     };
     /**
      * @description Per budget: the limits starting in each interval (budgeted) and the
-     *     withdrawals booked on it (spent). `budget_id: null` is spending without
-     *     a budget.
+     *     withdrawals minus deposits booked on it (spent). `budget_id: null` is
+     *     withdrawals without a budget.
      */
     BudgetReport: {
       currencies: components["schemas"]["BudgetReportCurrency"][];
@@ -3473,8 +3477,9 @@ export interface components {
     Data_BudgetLimitView: {
       /**
        * @description A budget limit with what it received from the limit before it, what was
-       *     spent against it (withdrawals booked on the budget, dated inside the
-       *     limit, in its currency or with a foreign amount in it) and what is left:
+       *     spent against it (withdrawals booked on the budget minus deposits booked
+       *     on it, dated inside the limit, in its currency or with a foreign amount in
+       *     it; below zero when more came back than was spent) and what is left:
        *     `amount + carried - spent`, negative when overspent.
        */
       data: {
@@ -3491,7 +3496,7 @@ export interface components {
         end_date: string;
         id: string;
         /**
-         * @description How many withdrawals booked on the budget inside these dates no limit
+         * @description How many withdrawals and deposits booked on the budget inside these dates no limit
          *     counts: they have no amount in this currency (nor in that of another
          *     limit for their date).
          */
@@ -3506,8 +3511,8 @@ export interface components {
     Data_BudgetReport: {
       /**
        * @description Per budget: the limits starting in each interval (budgeted) and the
-       *     withdrawals booked on it (spent). `budget_id: null` is spending without
-       *     a budget.
+       *     withdrawals minus deposits booked on it (spent). `budget_id: null` is
+       *     withdrawals without a budget.
        */
       data: {
         currencies: components["schemas"]["BudgetReportCurrency"][];
@@ -5233,7 +5238,7 @@ export interface components {
         end_date: string;
         id: string;
         /**
-         * @description How many withdrawals booked on the budget inside these dates no limit
+         * @description How many withdrawals and deposits booked on the budget inside these dates no limit
          *     counts: they have no amount in this currency (nor in that of another
          *     limit for their date).
          */
@@ -6477,7 +6482,7 @@ export interface components {
       bill_id?: string | null;
       /**
        * Format: uuid
-       * @description Withdrawals only.
+       * @description Withdrawals and deposits only.
        */
       budget_id?: string | null;
       /** Format: uuid */

@@ -24,7 +24,7 @@ async fn account(server: &TestServer, auth: &Auth, name: &str, account_type: &st
 }
 
 #[tokio::test]
-async fn budgets_limits_and_budgeted_withdrawals_over_http() {
+async fn budgets_limits_and_budgeted_splits_over_http() {
     let server = server().await;
     let auth = Auth::Cookie(server.setup_and_login().await);
 
@@ -54,7 +54,8 @@ async fn budgets_limits_and_budgeted_withdrawals_over_http() {
 
     let checking = account(&server, &auth, "Checking", "asset").await;
     let shop = account(&server, &auth, "Shop", "expense").await;
-    let salary = account(&server, &auth, "Employer", "revenue").await;
+    let friend = account(&server, &auth, "Friend", "revenue").await;
+    let savings = account(&server, &auth, "Savings", "asset").await;
     create(
         &server,
         &auth,
@@ -65,19 +66,30 @@ async fn budgets_limits_and_budgeted_withdrawals_over_http() {
     }] }),
     )
     .await;
-    let deposit = server
+    // Money paid back (a deposit) gives the budget back what it spent.
+    create(
+        &server,
+        &auth,
+        "/api/v1/transactions",
+        json!({ "splits": [{
+        "date": "2026-11-06", "description": "repaid", "source_id": friend,
+        "destination_id": checking, "amount": "1.00", "budget_id": id
+    }] }),
+    )
+    .await;
+    let transfer = server
         .post(
             "/api/v1/transactions",
             json!({ "splits": [{
-            "date": "2026-11-05", "description": "pay", "source_id": salary,
-            "destination_id": checking, "amount": "1.00", "budget_id": id
+            "date": "2026-11-05", "description": "save", "source_id": checking,
+            "destination_id": savings, "amount": "1.00", "budget_id": id
         }] }),
             &auth,
         )
         .await;
-    assert_eq!(deposit.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(transfer.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(
-        deposit.body["error"]["details"][0]["field"],
+        transfer.body["error"]["details"][0]["field"],
         "splits[0].budget_id"
     );
 
@@ -92,7 +104,7 @@ async fn budgets_limits_and_budgeted_withdrawals_over_http() {
     let limit = &limits.body["data"][0];
     assert_eq!(
         (limit["spent"].as_str(), limit["available"].as_str()),
-        (Some("120.00"), Some("180.00"))
+        (Some("119.00"), Some("181.00"))
     );
     let limit_id = limit["id"].as_str().unwrap();
 
@@ -105,7 +117,7 @@ async fn budgets_limits_and_budgeted_withdrawals_over_http() {
         )
         .await;
     assert_eq!(patched.status, StatusCode::OK, "{}", patched.body);
-    assert_eq!(patched.body["data"]["available"], "-20.00");
+    assert_eq!(patched.body["data"]["available"], "-19.00");
 
     let december = create(
         &server,

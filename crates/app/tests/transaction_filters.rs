@@ -165,7 +165,7 @@ async fn amount_range_no_category_no_budget_and_attachments() {
         no_budget: true,
         ..Default::default()
     };
-    // Only withdrawals take a budget.
+    // "No budget" lists withdrawals without one, never deposits.
     assert_eq!(descriptions(&test, &ctx, no_budget).await, ["plain"]);
 
     let with_files = TransactionFilter {

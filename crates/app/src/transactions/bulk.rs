@@ -24,7 +24,8 @@ pub struct BulkUpdate {
     pub group_ids: Vec<GroupId>,
     /// Set on every split.
     pub category: Option<Option<CategoryId>>,
-    /// Set on withdrawal splits only; other splits cannot have a budget.
+    /// Set on withdrawal and deposit splits only; other splits cannot have
+    /// a budget.
     pub budget: Option<Option<BudgetId>>,
     pub add_tags: Vec<TagId>,
     pub remove_tags: Vec<TagId>,
@@ -70,8 +71,8 @@ impl TransactionService {
             input.allow_inactive_accounts = true;
             let mut changed = false;
             for split in &mut input.splits {
-                let withdrawal = is_withdrawal(&view, split)?;
-                changed |= apply(split, withdrawal, &update);
+                let budgeted = takes_budget(&view, split)?;
+                changed |= apply(split, budgeted, &update);
             }
             if !changed {
                 unchanged += 1;
@@ -181,20 +182,21 @@ async fn check_references(
     }
 }
 
-/// Whether the split `input` continues is a withdrawal (every split from
+/// Whether the split `input` continues may have a budget: a withdrawal or a
+/// deposit, as `SplitKind::takes_budget` says (every split from
 /// `input_from_view` names its ID).
-fn is_withdrawal(view: &TransactionGroupView, input: &SplitInput) -> Result<bool, AppError> {
+fn takes_budget(view: &TransactionGroupView, input: &SplitInput) -> Result<bool, AppError> {
     let id = input.id.map(|id| id.to_string());
     let stored = view
         .splits
         .iter()
         .find(|s| Some(&s.id) == id.as_ref())
         .ok_or_else(|| AppError::Internal("split missing from its group".to_string()))?;
-    Ok(stored.kind == "withdrawal")
+    Ok(matches!(stored.kind.as_str(), "withdrawal" | "deposit"))
 }
 
 /// Changes one split in place; true when anything changed.
-fn apply(split: &mut SplitInput, withdrawal: bool, update: &BulkUpdate) -> bool {
+fn apply(split: &mut SplitInput, budgeted: bool, update: &BulkUpdate) -> bool {
     let mut changed = false;
     if let Some(category) = update.category
         && split.category_id != category
@@ -203,7 +205,7 @@ fn apply(split: &mut SplitInput, withdrawal: bool, update: &BulkUpdate) -> bool 
         changed = true;
     }
     if let Some(budget) = update.budget
-        && withdrawal
+        && budgeted
         && split.budget_id != budget
     {
         split.budget_id = budget;

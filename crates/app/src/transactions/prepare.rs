@@ -4,8 +4,8 @@
 use std::collections::BTreeSet;
 
 use saldo_core::{
-    Account, AccountLookup, Money, NewSplit, NewTransactionGroup, SplitKind, SplitMeta,
-    ValidatedGroup, validate_group,
+    Account, AccountLookup, Money, NewSplit, NewTransactionGroup, SplitMeta, ValidatedGroup,
+    validate_group,
 };
 use sqlx::SqliteConnection;
 
@@ -58,20 +58,21 @@ pub(crate) async fn validate(
         .filter(|t| !t.is_empty());
     let group = validate_group(NewTransactionGroup { title, splits }, &lookup)
         .map_err(AppError::Validation)?;
-    budgets_on_withdrawals_only(&group)?;
+    budgets_on_budget_kinds_only(&group)?;
     Ok(group)
 }
 
-/// Only money spent (a withdrawal) counts against a budget.
-fn budgets_on_withdrawals_only(group: &ValidatedGroup) -> Result<(), AppError> {
+/// Only money spent (a withdrawal) or given back for it (a deposit) counts
+/// against a budget.
+fn budgets_on_budget_kinds_only(group: &ValidatedGroup) -> Result<(), AppError> {
     let misplaced = group
         .splits()
         .iter()
-        .position(|s| s.split().budget.is_some() && s.kind() != SplitKind::Withdrawal);
+        .position(|s| s.split().budget.is_some() && !s.kind().takes_budget());
     match misplaced {
         Some(index) => Err(AppError::invalid(
             format!("splits[{index}].budget_id"),
-            "only withdrawals can have a budget",
+            "only withdrawals and deposits can have a budget",
         )),
         None => Ok(()),
     }

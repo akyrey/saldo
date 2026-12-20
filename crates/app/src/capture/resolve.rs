@@ -69,11 +69,7 @@ pub(super) async fn propose(
         .or_else(|| payee.map(|p| p.name.clone()))
         .unwrap_or_else(|| payee_text.clone());
     let (category, budget, tags) = match history {
-        Some(h) => (
-            h.category,
-            h.budget.filter(|_| kind == "withdrawal"),
-            h.tags,
-        ),
+        Some(h) => (h.category, h.budget, h.tags),
         None => (None, None, Vec::new()),
     };
     Ok(CaptureProposal {

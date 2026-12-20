@@ -77,8 +77,8 @@ pub struct BreakdownInterval {
 }
 
 /// Per budget: the limits starting in each interval (budgeted) and the
-/// withdrawals booked on it (spent). `budget_id: null` is spending without
-/// a budget.
+/// withdrawals minus deposits booked on it (spent). `budget_id: null` is
+/// withdrawals without a budget.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, utoipa::ToSchema)]
 pub struct BudgetReport {
     pub range: ReportRange,

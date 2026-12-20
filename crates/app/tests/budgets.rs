@@ -556,18 +556,18 @@ async fn limits_measure_withdrawals_booked_on_the_budget() {
 }
 
 #[tokio::test]
-async fn only_withdrawals_take_a_budget_of_the_household() {
+async fn only_withdrawals_and_deposits_take_a_budget_of_the_household() {
     let (test, setup) = with_household().await;
     let ctx = &setup.ctx;
     let id = budget(&test, ctx, "Groceries").await;
     let checking = account(&test, ctx, "Checking", "asset", None).await;
-    let salary = account(&test, ctx, "Employer", "revenue", None).await;
-    let mut deposit = split(1, &salary, &checking, "10.00");
-    deposit.budget_id = Some(id);
+    let savings = account(&test, ctx, "Savings", "asset", None).await;
+    let mut transfer = split(1, &checking, &savings, "10.00");
+    transfer.budget_id = Some(id);
     let err = test
         .app
         .transactions
-        .create(ctx, Origin::Api, group(vec![deposit]))
+        .create(ctx, Origin::Api, group(vec![transfer]))
         .await
         .unwrap_err();
     assert!(
@@ -592,6 +592,55 @@ async fn only_withdrawals_take_a_budget_of_the_household() {
         .list_limits(ctx, foreign, None, None, page())
         .await;
     assert!(matches!(list, Err(AppError::NotFound)));
+}
+
+/// A friend repaying `amount` on `day` of November 2026, booked on `budget`.
+async fn repay(test: &TestApp, ctx: &HouseholdCtx, day: u32, amount: &str, budget: BudgetId) {
+    let friend = account(test, ctx, &format!("Friend {day}"), "revenue", None).await;
+    let checking = account(test, ctx, &format!("Pocket {day}"), "asset", None).await;
+    let mut s = split(day, &friend, &checking, amount);
+    s.budget_id = Some(budget);
+    test.app
+        .transactions
+        .create(ctx, Origin::Api, group(vec![s]))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn deposits_on_a_budget_give_back_what_was_spent() {
+    let (test, setup) = with_household().await;
+    let ctx = &setup.ctx;
+    let id = budget(&test, ctx, "Eating out").await;
+    spend(&test, ctx, 3, "30.00", Some(id)).await;
+    repay(&test, ctx, 4, "20.00", id).await;
+    let november = test
+        .app
+        .budgets
+        .create_limit(ctx, Origin::Api, id, limit(date(1), date(15), "100"))
+        .await
+        .unwrap();
+    assert_eq!(
+        (november.spent.as_str(), november.available.as_str()),
+        ("10.00", "90.00")
+    );
+
+    // Repaid after the limit the lunch was in: spent goes below zero.
+    repay(&test, ctx, 20, "15.00", id).await;
+    let later = test
+        .app
+        .budgets
+        .create_limit(ctx, Origin::Api, id, limit(date(16), date(30), "100"))
+        .await
+        .unwrap();
+    assert_eq!(
+        (
+            later.spent.as_str(),
+            later.available.as_str(),
+            later.not_counted
+        ),
+        ("-15.00", "115.00", 0)
+    );
 }
 
 async fn spend_err(test: &TestApp, ctx: &HouseholdCtx, budget: BudgetId) -> AppError {

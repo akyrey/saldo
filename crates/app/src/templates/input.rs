@@ -136,15 +136,18 @@ pub(super) async fn check_splits(
         .map_err(|e| AppError::Internal(format!("cannot encode template splits: {e}")))
 }
 
-/// Two given accounts must form the template's kind; only withdrawals have
-/// a budget.
+/// Two given accounts must form the template's kind; only withdrawals and
+/// deposits have a budget.
 fn check_kind(
     known: &Known,
     split: &TransactionTemplateSplitView,
     kind: SplitKind,
 ) -> Result<(), (&'static str, String)> {
-    if split.budget_id.is_some() && kind != SplitKind::Withdrawal {
-        return Err(("budget_id", "only withdrawals can have a budget".into()));
+    if split.budget_id.is_some() && !kind.takes_budget() {
+        return Err((
+            "budget_id",
+            "only withdrawals and deposits can have a budget".into(),
+        ));
     }
     let account = |id: &Option<String>| id.as_ref().and_then(|i| known.accounts.get(i));
     if let (Some(source), Some(destination)) =

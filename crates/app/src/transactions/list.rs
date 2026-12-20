@@ -22,7 +22,8 @@ pub struct TransactionFilter {
     pub no_category: bool,
     pub tag_id: Option<TagId>,
     pub budget_id: Option<BudgetId>,
-    /// Withdrawals without a budget (only withdrawals take one).
+    /// Withdrawals without a budget (a deposit without one is not
+    /// unbudgeted spending).
     pub no_budget: bool,
     pub bill_id: Option<BillId>,
     pub kind: Option<String>,

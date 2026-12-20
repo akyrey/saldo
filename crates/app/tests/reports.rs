@@ -341,6 +341,24 @@ async fn categories_tags_and_budgets_break_spending_down() {
         (without.budget_id.clone(), without.spent.as_str()),
         (None, "17.25")
     );
+
+    // A friend repaying part of it: a deposit on the budget lowers its
+    // spending; a deposit without a budget is not unbudgeted spending.
+    let friend = owned(&test, ctx, "Friend", "revenue", None, None).await;
+    let pocket = owned(&test, ctx, "Pocket", "asset", None, Some(ctx.user_id)).await;
+    let mut repaid = split(20, &friend, &pocket, "12.50");
+    repaid.budget_id = Some(ledger.budget);
+    for splits in [vec![repaid], vec![split(21, &friend, &pocket, "5.00")]] {
+        test.app
+            .transactions
+            .create(ctx, Origin::Api, group(splits))
+            .await
+            .unwrap();
+    }
+    let budgets = test.app.reports.budget_vs_actual(ctx, &nov).await.unwrap();
+    let items = &budgets.currencies[0].items;
+    assert_eq!(items[0].spent, "30.00");
+    assert_eq!(items.last().unwrap().spent, "17.25");
 }
 
 /// Budgeted and spent per currency and budget name.
@@ -529,7 +547,7 @@ async fn filters_narrow_cash_flow_like_the_transaction_list() {
         [row("EUR", "2500.00", "0.00"), row("USD", "50.00", "10.00")]
     );
 
-    // "No budget" means withdrawals without one: deposits never take one.
+    // "No budget" means withdrawals without one, never deposits.
     let unbudgeted = flow(ReportFilter {
         no_budget: true,
         ..ReportFilter::default()

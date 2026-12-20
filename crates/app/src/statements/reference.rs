@@ -115,13 +115,14 @@ impl Reference {
 }
 
 /// Gives the new splits the reference's category (unless the line has its
-/// own), bill and tags, and its budget on a withdrawal (`is_withdrawal`: the
-/// counterparty may have been changed since the reference was chosen).
+/// own), bill and tags, and its budget on a withdrawal or deposit
+/// (`takes_budget`: the counterparty may have been changed since the
+/// reference was chosen).
 pub(super) async fn apply(
     conn: &mut SqliteConnection,
     split_id: &str,
     reference: &Reference,
-    is_withdrawal: bool,
+    takes_budget: bool,
     splits: Vec<SplitInput>,
 ) -> Result<Vec<SplitInput>, AppError> {
     let category = reference
@@ -133,7 +134,7 @@ pub(super) async fn apply(
     let budget_id = reference
         .budget_id
         .as_deref()
-        .filter(|_| is_withdrawal)
+        .filter(|_| takes_budget)
         .map(parse_stored)
         .transpose()?;
     let tag_ids = sqlx::query_scalar!(

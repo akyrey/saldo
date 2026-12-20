@@ -36,9 +36,11 @@ pub(crate) struct LimitRow {
     pub updated_at: String,
 }
 
-/// One withdrawal booked on a budget, as stored.
+/// One withdrawal or deposit booked on a budget, as stored (amounts
+/// positive, as every split's).
 #[derive(Debug, Clone)]
 pub(crate) struct SpendRow {
+    pub is_deposit: bool,
     pub date: String,
     pub amount_minor: i64,
     pub currency_code: String,
@@ -304,7 +306,8 @@ pub(crate) async fn delete_limit(
     Ok(())
 }
 
-/// The withdrawals booked on the budget between two dates (inclusive).
+/// The withdrawals and deposits booked on the budget between two dates
+/// (inclusive).
 pub(crate) async fn spends(
     conn: &mut SqliteConnection,
     household_id: &str,
@@ -314,9 +317,11 @@ pub(crate) async fn spends(
 ) -> Result<Vec<SpendRow>, AppError> {
     let rows = sqlx::query_as!(
         SpendRow,
-        "SELECT date, amount_minor, currency_code, foreign_amount_minor, foreign_currency_code
-         FROM splits
-         WHERE household_id = ? AND budget_id = ? AND kind = 'withdrawal' AND date >= ? AND date <= ?",
+        r#"SELECT kind = 'deposit' AS "is_deposit!: bool", date, amount_minor, currency_code,
+                  foreign_amount_minor, foreign_currency_code
+           FROM splits
+           WHERE household_id = ? AND budget_id = ? AND kind IN ('withdrawal', 'deposit')
+             AND date >= ? AND date <= ?"#,
         household_id,
         budget_id,
         from,
