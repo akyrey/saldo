@@ -4,6 +4,15 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-20
+
+### Added
+
+- Deposits can have a budget. When someone pays you back, for a lunch you covered for example, book the repayment on the lunch's budget: it gives back what the lunch spent, so money you lent no longer uses up the budget. A repayment that arrives in a later period counts in that period, so its spending can drop below zero and leave more than the full amount available (and carried over, when the budget carries leftovers).
+
+### Changed
+
+- API: `spent` on budget limits and in the budget-vs-actual report (also the MCP tool `budget_vs_actual`) is withdrawals minus deposits booked on the budget, and can be negative. A budget on a transfer, opening balance or reconciliation is still a 422.
 ## [0.31.0] - 2026-12-13
 
 ### Added
