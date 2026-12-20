@@ -22,7 +22,7 @@ export interface SplitRow {
   foreign_amount: string;
   foreign_currency: string;
   category_id: string;
-  /** Only withdrawals may have a budget. */
+  /** Only withdrawals and deposits may have a budget. */
   budget_id: string;
   /** The bill this split pays; it marks the bill's matching period paid. */
   bill_id: string;

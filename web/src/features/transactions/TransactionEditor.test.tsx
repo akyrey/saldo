@@ -165,7 +165,7 @@ describe("TransactionEditor", () => {
     ]);
   });
 
-  it("offers active budgets on withdrawals only", async () => {
+  it("offers active budgets on withdrawals and deposits only", async () => {
     const save = vi.fn((_body: TransactionRequest) => Promise.resolve({}));
     renderEditor(save);
     const user = userEvent.setup();
@@ -175,12 +175,20 @@ describe("TransactionEditor", () => {
     expect(within(row(1)).queryByRole("option", { name: "Old budget" })).toBeNull();
     await choose(budget, "Groceries");
     await user.click(screen.getByRole("button", { name: "Add split" }));
+    // Money paid back (a deposit) gives the budget back what it spent.
     await fill(2, "salary", "checking", "1");
-    expect(within(row(2)).getByLabelText("Budget")).toBeDisabled();
+    await choose(within(row(2)).getByLabelText("Budget"), "Groceries");
+    await user.click(screen.getByRole("button", { name: "Add split" }));
+    await fill(3, "checking", "card", "2");
+    expect(within(row(3)).getByLabelText("Budget")).toBeDisabled();
 
     await user.click(screen.getByRole("button", { name: "Create transaction" }));
 
-    expect(save.mock.calls[0]?.[0].splits.map((s) => s.budget_id)).toEqual(["groceries", null]);
+    expect(save.mock.calls[0]?.[0].splits.map((s) => s.budget_id)).toEqual([
+      "groceries",
+      "groceries",
+      null,
+    ]);
   });
 
   it("links a split to an active bill, not an archived one", async () => {

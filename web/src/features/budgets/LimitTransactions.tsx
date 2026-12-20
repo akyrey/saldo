@@ -61,10 +61,12 @@ export function LimitTransactions({
         </div>
       </div>
       {/* The list shows whole transactions and every currency; "spent" counts
-          only this budget's withdrawals in the limit's currency. */}
+          only this budget's withdrawals, minus its deposits, in the limit's
+          currency. */}
       <p className="text-xs text-muted-foreground">
         Whole transactions with a part in this budget. Their total can differ from what the limit
-        counts as spent, which takes only withdrawals in {limit.currency}.
+        counts as spent: its withdrawals minus its deposits (money paid back), in {limit.currency}{" "}
+        only.
       </p>
       <QueryState isPending={transactions.isPending} error={transactions.error} />
       {transactions.data ? (

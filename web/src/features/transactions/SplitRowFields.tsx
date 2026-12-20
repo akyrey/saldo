@@ -67,7 +67,7 @@ export function SplitRowFields(props: SplitRowFieldsProps) {
     .primary_currency;
   const sourceTypes = sideTypes("source", destination, props.kindHint);
   const destinationTypes = sideTypes("destination", source, props.kindHint);
-  const budgetAllowed = kind === undefined || kind === "withdrawal";
+  const budgetAllowed = kind === undefined || kind === "withdrawal" || kind === "deposit";
   const currency = [source, destination].find(
     (a) => a && a.type !== "expense" && a.type !== "revenue" && a.type !== "equity",
   )?.currency;
@@ -202,9 +202,10 @@ export function SplitRowFields(props: SplitRowFieldsProps) {
             id={id("budget")}
             label="Budget"
             clearable
-            placeholder={budgetAllowed ? "None" : "Withdrawals only"}
+            placeholder={budgetAllowed ? "None" : "Withdrawals and deposits only"}
             value={row.budget_id}
-            // Only withdrawals count against a budget; other kinds keep none.
+            // Withdrawals spend a budget and deposits give back to it; other
+            // kinds keep none.
             disabled={!budgetAllowed && row.budget_id === ""}
             onChange={(budget_id) => onChange({ budget_id })}
             options={props.budgets
