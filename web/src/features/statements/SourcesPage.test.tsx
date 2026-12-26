@@ -36,16 +36,17 @@ const ROW = {
   status: "Closed",
   excluded: false,
   matched: false,
+  group_id: null,
 };
 
-function api() {
+function api(rows: unknown = list([ROW])) {
   return fakeApi({
     "GET /api/v1/auth/me": ME,
     "GET /api/v1/household/members": MEMBERS,
     "GET /api/v1/currencies": CURRENCIES,
     "GET /api/v1/accounts": list([]),
     "GET /api/v1/source-documents": { data: [DOCUMENT] },
-    "GET /api/v1/source-rows": list([ROW]),
+    "GET /api/v1/source-rows": rows,
     "POST /api/v1/source-documents": {
       data: { ...DOCUMENT, id: "d2", rows_added: 1, rows_updated: 3 },
     },
@@ -78,15 +79,69 @@ describe("sources", () => {
     await waitFor(() => expect(seen.some((r) => r.method === "DELETE")).toBe(true));
   });
 
-  it("shows only unused rows when asked", async () => {
+  /** The query of the latest request for rows. */
+  const lastQuery = (seen: Request[]) =>
+    Object.fromEntries(
+      new URL(seen.filter((r) => r.url.includes("/source-rows")).at(-1)?.url ?? "http://none")
+        .searchParams,
+    );
+
+  it("searches and filters the rows", async () => {
     const seen = api();
     renderApp("/sources");
     const user = userEvent.setup();
-    await user.click(await screen.findByLabelText("Only rows not used yet"));
+    await user.type(await screen.findByLabelText("Search"), "mokona{Enter}");
+    await waitFor(() => expect(lastQuery(seen)).toMatchObject({ q: "mokona", page: "1" }));
+    await user.selectOptions(screen.getByLabelText("Source"), "amazon_orders");
+    await user.selectOptions(screen.getByLabelText("Used"), "false");
+    await user.type(screen.getByLabelText("From"), "2020-01-01");
     await waitFor(() =>
-      expect(
-        seen.some((r) => r.url.includes("/source-rows") && r.url.includes("unmatched=true")),
-      ).toBe(true),
+      expect(lastQuery(seen)).toMatchObject({
+        q: "mokona",
+        kind: "amazon_orders",
+        unmatched: "true",
+        from: "2020-01-01",
+      }),
     );
+    await user.selectOptions(screen.getByLabelText("Used"), "true");
+    await waitFor(() => expect(lastQuery(seen)).toMatchObject({ matched: "true" }));
+    expect(lastQuery(seen)).not.toHaveProperty("unmatched");
+  });
+
+  it("turns pages, and a new filter starts at the first one", async () => {
+    const seen = api((request: Request) => {
+      const page = Number(new URL(request.url).searchParams.get("page"));
+      return { data: [ROW], meta: { page, per_page: 50, total: 120 } };
+    });
+    renderApp("/sources");
+    const user = userEvent.setup();
+    expect(await screen.findByText("Page 1 of 3")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Page 2 of 3")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Source"), "paypal");
+    await waitFor(() => expect(lastQuery(seen)).toMatchObject({ kind: "paypal", page: "1" }));
+  });
+
+  it("shows a row's details and links it to its transaction", async () => {
+    api(
+      list([
+        { ...ROW, matched: true, group_id: "g1" },
+        { ...ROW, id: "r2", text: "Filter", matched: true },
+      ]),
+    );
+    renderApp("/sources");
+    const link = await screen.findByRole("link", {
+      name: "Open the transaction of Bialetti Mokona",
+    });
+    expect(link).toHaveAttribute("href", expect.stringContaining("/transactions/g1/edit"));
+    expect(screen.getAllByText("Amazon · Order 171-1 · Closed")).toHaveLength(2);
+    expect(screen.getByText("in a draft import")).toBeInTheDocument();
+  });
+
+  it("says when nothing matches", async () => {
+    api(list([]));
+    renderApp("/sources?q=kettle");
+    expect(await screen.findByText("No rows match these filters.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Search")).toHaveValue("kettle");
   });
 });

@@ -1,6 +1,7 @@
-import { queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { api, call } from "@/api/client";
 import type { components } from "@/api/schema";
+import type { SourceSearch } from "./sources-model";
 
 export type SourceDocument = components["schemas"]["DocumentView"];
 export type SourceRow = components["schemas"]["SourceRowView"];
@@ -10,16 +11,22 @@ export const sourceDocumentsQuery = queryOptions({
   queryFn: async () => (await call(api.GET("/api/v1/source-documents"))).data,
 });
 
-/** The first page of stored rows, optionally only those not used yet. */
-export function sourceRowsQuery(unmatched: boolean) {
+const ROWS_PER_PAGE = 50;
+
+/** One page of stored rows, newest first. */
+export function sourceRowsQuery({ used, page, ...filters }: SourceSearch) {
+  const query = {
+    ...filters,
+    matched: used === true ? true : undefined,
+    unmatched: used === false ? true : undefined,
+    page: page ?? 1,
+    per_page: ROWS_PER_PAGE,
+  };
   return queryOptions({
-    queryKey: ["sources", "rows", unmatched],
-    queryFn: async () =>
-      await call(
-        api.GET("/api/v1/source-rows", {
-          params: { query: { unmatched, per_page: 100 } },
-        }),
-      ),
+    queryKey: ["sources", "rows", query],
+    queryFn: () => call(api.GET("/api/v1/source-rows", { params: { query } })),
+    // Keep showing the old rows while the next ones load.
+    placeholderData: keepPreviousData,
   });
 }
 

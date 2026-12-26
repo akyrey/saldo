@@ -2,33 +2,24 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2, Upload } from "lucide-react";
 import { useState } from "react";
 import { explain } from "@/api/errors";
-import { Amount } from "@/components/Amount";
 import { Field } from "@/components/Field";
 import { PageHeader } from "@/components/PageHeader";
 import { QueryState } from "@/components/QueryState";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import {
-  deleteSource,
-  sourceDocumentsQuery,
-  sourceRowsQuery,
-  uploadSource,
-} from "./sources-queries";
-
-const KINDS: Record<string, string> = { amazon_orders: "Amazon orders", paypal: "PayPal activity" };
+import { SourceRows } from "./SourceRows";
+import { SOURCE_KINDS } from "./sources-model";
+import { deleteSource, sourceDocumentsQuery, uploadSource } from "./sources-queries";
 
 /** Amazon and PayPal exports whose rows explain bank lines when importing. */
 export function SourcesPage() {
   const queryClient = useQueryClient();
   const [kind, setKind] = useState("amazon_orders");
   const [file, setFile] = useState<File | null>(null);
-  const [unmatched, setUnmatched] = useState(false);
   const [confirm, setConfirm] = useState<string | null>(null);
   const documents = useQuery(sourceDocumentsQuery);
-  const rows = useQuery(sourceRowsQuery(unmatched));
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["sources"] });
   const upload = useMutation({
     mutationFn: (selected: File) => uploadSource(kind, selected),
@@ -53,7 +44,7 @@ export function SourcesPage() {
       <div className="flex flex-wrap items-end gap-2 rounded-lg border p-4">
         <Field id="source-kind" label="Export">
           <NativeSelect id="source-kind" value={kind} onChange={(e) => setKind(e.target.value)}>
-            {Object.entries(KINDS).map(([value, label]) => (
+            {Object.entries(SOURCE_KINDS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
@@ -87,7 +78,7 @@ export function SourcesPage() {
             {documents.data.map((document) => (
               <li key={document.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
                 <span className="min-w-0 flex-1 truncate">
-                  {KINDS[document.kind] ?? document.kind} · {document.filename}
+                  {SOURCE_KINDS[document.kind] ?? document.kind} · {document.filename}
                 </span>
                 <span className="text-muted-foreground">
                   {document.first_date} to {document.last_date} · {document.row_count} rows
@@ -111,38 +102,7 @@ export function SourcesPage() {
       ) : null}
       {remove.error ? <Alert>{explain(remove.error)}</Alert> : null}
 
-      <section aria-label="Rows" className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-sm font-semibold">Rows</h2>
-          <label className="flex items-center gap-1 text-sm">
-            <input
-              type="checkbox"
-              checked={unmatched}
-              onChange={(e) => setUnmatched(e.target.checked)}
-            />
-            Only rows not used yet
-          </label>
-          {rows.data ? (
-            <span className="text-sm text-muted-foreground">{rows.data.meta.total} in all</span>
-          ) : null}
-        </div>
-        <QueryState isPending={rows.isPending} error={rows.error} />
-        {rows.data && rows.data.data.length > 0 ? (
-          <ul className="divide-y rounded-md border text-sm">
-            {rows.data.data.map((row) => (
-              <li key={row.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
-                <span className="w-24 shrink-0 text-muted-foreground">{row.date}</span>
-                <span className="min-w-0 flex-1 truncate">
-                  {row.text ?? row.counterparty ?? row.external_id}
-                </span>
-                {row.excluded ? <Badge>never charged</Badge> : null}
-                {row.matched ? <Badge>used</Badge> : null}
-                <Amount value={row.amount} currency={row.currency} />
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </section>
+      <SourceRows />
     </div>
   );
 }

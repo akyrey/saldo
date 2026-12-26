@@ -19,6 +19,7 @@ import { parseReconcileSearch } from "@/features/reconciliations/reconcile-model
 import { parseForecastSearch } from "@/features/reports/forecast-model";
 import { parseReportPageSearch } from "@/features/reports/report-views";
 import { parseScope, type Scope } from "@/features/shared/scope";
+import { parseSourceSearch } from "@/features/statements/sources-model";
 import { parseNewTransactionSearch, parseTransactionSearch } from "@/features/transactions/search";
 import { safeRedirect } from "@/lib/safe-redirect";
 import { HOME_PATH } from "@/features/shell/nav";
@@ -348,6 +349,7 @@ const oauthAuthorizeRoute = createRoute({
 const sourcesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "sources",
+  validateSearch: parseSourceSearch,
   component: lazyRouteComponent(() => import("@/features/statements/SourcesPage"), "SourcesPage"),
 });
 

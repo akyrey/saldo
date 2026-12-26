@@ -82,6 +82,11 @@ test("an Amazon export names a bank charge, which is split by item", async ({ pa
   });
   await page.getByRole("button", { name: "Upload" }).click();
   await expect(page.getByRole("status")).toHaveText("2 new rows, 0 updated.");
+  const rows = page.getByRole("region", { name: "Rows" });
+  await rows.getByLabel("Search").fill("moka");
+  await rows.getByRole("button", { name: "Search" }).click();
+  await expect(rows.getByRole("listitem")).toHaveCount(1);
+  await expect(rows.getByRole("listitem")).toContainText(`Order ${ORDER}`);
 
   // The profile from the first flow reads this CSV too.
   await page.goto(`/accounts/${accountId}/import`);

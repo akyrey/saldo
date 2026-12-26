@@ -32,12 +32,12 @@ export const SPLIT_KINDS = [
 
 export type SplitKind = (typeof SPLIT_KINDS)[number];
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+export const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const AMOUNT = /^\d+(\.\d+)?$/;
 
-function pick(value: unknown, pattern: RegExp): string | undefined {
+export function pick(value: unknown, pattern: RegExp): string | undefined {
   return typeof value === "string" && pattern.test(value) ? value : undefined;
 }
 
@@ -49,7 +49,7 @@ function idOrNone(value: unknown): string | undefined {
  * The router JSON-parses search params, so a hand-typed `?amount_min=100`
  * arrives as the number 100; turn finite numbers back into the text we store.
  */
-function asText(value: unknown): unknown {
+export function asText(value: unknown): unknown {
   return typeof value === "number" && Number.isFinite(value) ? String(value) : value;
 }
 
@@ -61,7 +61,7 @@ function amount(value: unknown): string | undefined {
 }
 
 /** `true`/`false`, as a boolean or as the text a hand-edited URL gives. */
-function flag(value: unknown): boolean | undefined {
+export function flag(value: unknown): boolean | undefined {
   if (value === true || value === "true") return true;
   if (value === false || value === "false") return false;
   return undefined;
