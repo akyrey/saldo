@@ -1776,7 +1776,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Stored rows by date. */
+    /** Stored rows, newest first. */
     get: operations["list_rows"];
     put?: never;
     post?: never;
@@ -5447,6 +5447,8 @@ export interface components {
         /** @description Never reaches a bank (cancelled, or paid by gift card alone). */
         excluded: boolean;
         external_id: string;
+        /** @description The transaction it explains; `null` while its line is still a draft. */
+        group_id?: string | null;
         /** @description Amazon: the order ID. */
         group_key?: string | null;
         id: string;
@@ -6236,6 +6238,8 @@ export interface components {
       /** @description Never reaches a bank (cancelled, or paid by gift card alone). */
       excluded: boolean;
       external_id: string;
+      /** @description The transaction it explains; `null` while its line is still a draft. */
+      group_id?: string | null;
       /** @description Amazon: the order ID. */
       group_key?: string | null;
       id: string;
@@ -11706,6 +11710,10 @@ export interface operations {
         to?: string;
         /** @description Only rows that explain nothing yet. */
         unmatched?: boolean;
+        /** @description Only rows that explain a statement line or a transaction. */
+        matched?: boolean;
+        /** @description Text in the item, counterparty, order ID or PayPal transaction code. */
+        q?: string;
         page?: number;
         /** @description At most 200; default 50. */
         per_page?: number;

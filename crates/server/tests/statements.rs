@@ -297,6 +297,13 @@ async fn amazon_and_paypal_exports_over_http() {
     assert_eq!(rows.status, StatusCode::OK, "{:?}", rows.body);
     assert_eq!(rows.body["meta"]["total"], 1);
     assert_eq!(rows.body["data"][0]["text"], "Moka pot");
+    assert!(rows.body["data"][0]["group_id"].is_null());
+    for (query, total) in [("q=MOKA", 1), ("q=kettle", 0), ("matched=true", 0)] {
+        let rows = server
+            .get(&format!("/api/v1/source-rows?{query}"), &owner)
+            .await;
+        assert_eq!(rows.body["meta"]["total"], total, "{query}");
+    }
     let documents = server.get("/api/v1/source-documents", &owner).await;
     let id = documents.body["data"][0]["id"]
         .as_str()

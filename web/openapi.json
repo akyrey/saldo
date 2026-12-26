@@ -8194,7 +8194,7 @@
         "tags": [
           "sources"
         ],
-        "summary": "Stored rows by date.",
+        "summary": "Stored rows, newest first.",
         "operationId": "list_rows",
         "parameters": [
           {
@@ -8231,6 +8231,24 @@
             "required": false,
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "matched",
+            "in": "query",
+            "description": "Only rows that explain a statement line or a transaction.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Text in the item, counterparty, order ID or PayPal transaction code.",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -21086,6 +21104,13 @@
                 "external_id": {
                   "type": "string"
                 },
+                "group_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The transaction it explains; `null` while its line is still a draft."
+                },
                 "group_key": {
                   "type": [
                     "string",
@@ -23484,6 +23509,13 @@
           },
           "external_id": {
             "type": "string"
+          },
+          "group_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The transaction it explains; `null` while its line is still a draft."
           },
           "group_key": {
             "type": [

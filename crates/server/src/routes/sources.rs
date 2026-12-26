@@ -110,12 +110,16 @@ pub struct RowQuery {
     pub to: Option<NaiveDate>,
     /// Only rows that explain nothing yet.
     pub unmatched: Option<bool>,
+    /// Only rows that explain a statement line or a transaction.
+    pub matched: Option<bool>,
+    /// Text in the item, counterparty, order ID or PayPal transaction code.
+    pub q: Option<String>,
     pub page: Option<u32>,
     /// At most 200; default 50.
     pub per_page: Option<u32>,
 }
 
-/// Stored rows by date.
+/// Stored rows, newest first.
 #[utoipa::path(get, path = "/source-rows", tag = "sources", params(RowQuery),
     responses((status = 200, body = List<SourceRowView>), (status = 422, body = ErrorEnvelope)),
     security(("bearer" = []), ("cookie" = [])))]
@@ -129,6 +133,8 @@ pub async fn list_rows(
         from: query.from,
         to: query.to,
         unmatched_only: query.unmatched.unwrap_or(false),
+        matched_only: query.matched.unwrap_or(false),
+        text: query.q,
     };
     let result = state
         .app
