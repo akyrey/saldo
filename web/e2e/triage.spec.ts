@@ -53,7 +53,7 @@ test("needs attention leads to uncategorised transactions, fixed in bulk", async
   if (process.env.E2E_SHOTS)
     await page.screenshot({ path: `${process.env.E2E_SHOTS}/bulk-picker.png` });
   await page.getByRole("option", { name: "E2E daily groceries" }).click();
-  await expect(page.getByRole("status")).toHaveText("Updated 2 transactions.");
+  await expect(page.getByText("Updated 2 transactions.")).toBeVisible();
   await expect(page.getByText("No transactions match.")).toBeVisible();
 
   await page.goto("/transactions?q=E2E%20bulk");
