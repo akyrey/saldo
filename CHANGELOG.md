@@ -4,6 +4,16 @@ All notable changes to Saldo. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-26
+
+### Added
+
+- The Sources page can search your Amazon and PayPal rows by item, shop, order ID or transaction code, and filter them by source, date and whether they are used. It pages through every row instead of stopping at the first 100, and each row shows its order or transaction code, its status and a link to the transaction it explains.
+
+### Changed
+
+- The Sources page lists the newest rows first. API: `GET /source-rows` does too, takes `q` and `matched`, and its rows have `group_id`.
+
 ## [0.32.0] - 2026-12-20
 
 ### Added
