@@ -8,7 +8,7 @@ use serde_json::json;
 use sqlx::{SqliteConnection, SqlitePool};
 
 use super::parse::{AmazonRecord, PayPalRecord, SourceRow, parse_amazon, parse_paypal};
-use super::repo::{self, DocumentRow, NewRow, StoredRow, Upserted};
+use super::repo::{self, DocumentRow, NewRow, RowCriteria, StoredRow, Upserted};
 use super::views::{DocumentView, RowFilter, SourceRowView, SourceUpload};
 use crate::attachments::storage;
 use crate::clock::{SharedClock, format_timestamp, new_id};
@@ -17,6 +17,7 @@ use crate::error::AppError;
 use crate::events::{NewEvent, append_event};
 use crate::identity::household_zone;
 use crate::page::{Page, PageRequest};
+use crate::search::contains_pattern;
 use crate::statements::parse::Format;
 
 const ENTITY: &str = "source_document";
@@ -112,7 +113,7 @@ impl SourceService {
         Ok(rows.into_iter().map(document_view).collect())
     }
 
-    /// Stored rows by date.
+    /// Stored rows, newest first.
     pub async fn rows(
         &self,
         ctx: &HouseholdCtx,
@@ -121,17 +122,18 @@ impl SourceService {
     ) -> Result<Page<SourceRowView>, AppError> {
         let mut conn = self.pool.acquire().await?;
         let currencies = repo::currencies(&mut conn).await?;
-        let (from, to) = (
-            filter.from.map(|d| d.to_string()),
-            filter.to.map(|d| d.to_string()),
-        );
+        let criteria = RowCriteria {
+            kind: filter.kind,
+            from: filter.from.map(|d| d.to_string()),
+            to: filter.to.map(|d| d.to_string()),
+            unmatched_only: filter.unmatched_only,
+            matched_only: filter.matched_only,
+            pattern: contains_pattern(filter.text.as_deref()),
+        };
         let (rows, total) = repo::rows(
             &mut conn,
             &ctx.household_id.to_string(),
-            filter.kind.as_deref(),
-            from.as_deref(),
-            to.as_deref(),
-            filter.unmatched_only,
+            &criteria,
             page.limit(),
             page.offset(),
         )
@@ -188,7 +190,11 @@ pub(crate) async fn all_in(
         .map(document_view)
         .collect();
     let currencies = repo::currencies(conn).await?;
-    let (rows, _) = repo::rows(conn, &household_id, None, None, None, false, i64::MAX, 0).await?;
+    let (mut rows, _) =
+        repo::rows(conn, &household_id, &RowCriteria::default(), i64::MAX, 0).await?;
+    // Exports are oldest first. The sort is stable, like Go's
+    // `sort.SliceStable`: rows of the same moment keep their file's order.
+    rows.sort_by(|a, b| (&a.date, &a.time).cmp(&(&b.date, &b.time)));
     let rows = rows
         .into_iter()
         .map(|row| row_view(row, &currencies))
@@ -338,5 +344,6 @@ fn row_view(row: StoredRow, currencies: &[Currency]) -> SourceRowView {
         status: row.status,
         excluded: row.excluded,
         matched: row.matched,
+        group_id: row.group_id,
     }
 }

@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COUNT(*) FROM source_rows r\n           WHERE r.household_id = ?1 AND (?2 IS NULL OR r.kind = ?2)\n             AND (?3 IS NULL OR r.date >= ?3) AND (?4 IS NULL OR r.date <= ?4)\n             AND (?5 = 0 OR NOT EXISTS (SELECT 1 FROM source_matches m WHERE m.source_row_id = r.id))\n             AND (?6 = 0 OR EXISTS (SELECT 1 FROM source_matches m WHERE m.source_row_id = r.id))\n             AND (?7 IS NULL OR r.text LIKE ?7 ESCAPE '\\' OR r.counterparty LIKE ?7 ESCAPE '\\'\n                  OR r.group_key LIKE ?7 ESCAPE '\\' OR r.external_id LIKE ?7 ESCAPE '\\')",
+  "describe": {
+    "columns": [
+      {
+        "name": "COUNT(*)",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "1bac490471c22306a590f6e9ec805b794f61be17fd8fb3f7e78fe167c0f30f9b"
+}

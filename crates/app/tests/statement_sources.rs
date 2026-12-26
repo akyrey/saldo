@@ -290,6 +290,42 @@ async fn an_existing_entry_on_the_order_date_matches_the_charge() {
 }
 
 #[tokio::test]
+async fn a_used_row_names_its_transaction_once_booked() {
+    let f = fixture("used").await;
+    amazon_order(&f).await;
+    let csv = "Order ID,Order Date,Currency,Total Amount,Product Name,Order Status,Payment Method Type,ASIN\n\
+         406-1-1,2024-02-01T10:00:00Z,EUR,7.77,Pen,Closed,Visa - 1,B3\n";
+    source(&f, "amazon_orders", csv.as_bytes().to_vec()).await;
+    let draft = statement(&f, &format!("20/11/2026;AMAZON {ORDER};-20,00\n")).await;
+
+    let used = RowFilter {
+        matched_only: true,
+        ..RowFilter::default()
+    };
+    let sources = &f.test.app.sources;
+    let page = PageRequest::default();
+    let in_draft = sources.rows(&f.ctx, used.clone(), page).await.unwrap();
+    assert_eq!(in_draft.total, 2);
+    assert!(in_draft.items.iter().all(|r| r.matched));
+    assert!(in_draft.items.iter().all(|r| r.group_id.is_none()));
+
+    let done = commit(&f, &draft).await;
+    let booked = sources.rows(&f.ctx, used, page).await.unwrap();
+    assert_eq!(booked.total, 2);
+    let group = done.lines[0].created_group_id.as_deref();
+    assert!(group.is_some());
+    assert!(booked.items.iter().all(|r| r.group_id.as_deref() == group));
+
+    let unused = RowFilter {
+        unmatched_only: true,
+        ..RowFilter::default()
+    };
+    let unused = sources.rows(&f.ctx, unused, page).await.unwrap();
+    assert_eq!(unused.total, 1);
+    assert_eq!(unused.items[0].text.as_deref(), Some("Pen"));
+}
+
+#[tokio::test]
 async fn reverting_frees_the_source_rows_again() {
     let f = fixture("revert").await;
     amazon_order(&f).await;
@@ -440,6 +476,8 @@ async fn the_export_holds_profiles_sources_and_their_booked_matches() {
     assert_eq!(doc.statement_profiles[0].name, "Bank");
     assert_eq!(doc.source_documents.len(), 1);
     assert_eq!(doc.source_rows.len(), 2);
+    // The file's own order is kept within a date.
+    assert_eq!(doc.source_rows[0].text.as_deref(), Some("Moka pot"));
     let split = done.lines[0].split_id.clone().unwrap();
     assert_eq!(doc.source_matches.len(), 2);
     assert!(

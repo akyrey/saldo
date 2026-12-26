@@ -48,6 +48,8 @@ pub struct SourceRowView {
     pub excluded: bool,
     /// Explains a statement line or a transaction.
     pub matched: bool,
+    /// The transaction it explains; `null` while its line is still a draft.
+    pub group_id: Option<String>,
 }
 
 /// Filters for listing rows; `None` means any.
@@ -58,6 +60,10 @@ pub struct RowFilter {
     pub to: Option<NaiveDate>,
     /// Only rows that explain nothing yet.
     pub unmatched_only: bool,
+    /// Only rows that explain a statement line or a transaction.
+    pub matched_only: bool,
+    /// Text found in the item, counterparty, order ID or transaction code.
+    pub text: Option<String>,
 }
 
 /// A source row explaining a booked split, for the export.

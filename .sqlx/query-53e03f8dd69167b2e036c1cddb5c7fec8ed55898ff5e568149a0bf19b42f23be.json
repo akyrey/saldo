@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT r.id, r.kind, r.external_id, r.date, r.time, r.amount_minor, r.currency_code, r.row_kind,\n                  r.group_key, r.counterparty, r.text, r.status, r.excluded AS \"excluded: bool\",\n                  EXISTS (SELECT 1 FROM source_matches m WHERE m.source_row_id = r.id) AS \"matched!: bool\"\n           FROM source_rows r\n           WHERE r.household_id = ?1 AND (?2 IS NULL OR r.kind = ?2)\n             AND (?3 IS NULL OR r.date >= ?3) AND (?4 IS NULL OR r.date <= ?4)\n             AND (?5 = 0 OR NOT EXISTS (SELECT 1 FROM source_matches m WHERE m.source_row_id = r.id))\n           ORDER BY r.date, COALESCE(r.time, ''), r.rowid\n           LIMIT ?6 OFFSET ?7",
+  "query": "SELECT r.id, r.kind, r.external_id, r.date, r.time, r.amount_minor, r.currency_code, r.row_kind,\n                  r.group_key, r.counterparty, r.text, r.status, r.excluded AS \"excluded: bool\",\n                  EXISTS (SELECT 1 FROM source_matches m WHERE m.source_row_id = r.id) AS \"matched!: bool\",\n                  (SELECT s.group_id FROM source_matches m JOIN splits s ON s.id = m.split_id\n                   WHERE m.source_row_id = r.id AND s.household_id = r.household_id\n                   ORDER BY m.created_at LIMIT 1) AS \"group_id?: String\"\n           FROM source_rows r\n           WHERE r.household_id = ?1 AND (?2 IS NULL OR r.kind = ?2)\n             AND (?3 IS NULL OR r.date >= ?3) AND (?4 IS NULL OR r.date <= ?4)\n             AND (?5 = 0 OR NOT EXISTS (SELECT 1 FROM source_matches m WHERE m.source_row_id = r.id))\n             AND (?6 = 0 OR EXISTS (SELECT 1 FROM source_matches m WHERE m.source_row_id = r.id))\n             AND (?7 IS NULL OR r.text LIKE ?7 ESCAPE '\\' OR r.counterparty LIKE ?7 ESCAPE '\\'\n                  OR r.group_key LIKE ?7 ESCAPE '\\' OR r.external_id LIKE ?7 ESCAPE '\\')\n           ORDER BY r.date DESC, COALESCE(r.time, '') DESC, r.rowid\n           LIMIT ?8 OFFSET ?9",
   "describe": {
     "columns": [
       {
@@ -151,10 +151,21 @@
         "ordinal": 13,
         "type_info": "Integer",
         "origin": "Expression"
+      },
+      {
+        "name": "group_id?: String",
+        "ordinal": 14,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "splits",
+            "name": "group_id"
+          }
+        }
       }
     ],
     "parameters": {
-      "Right": 7
+      "Right": 9
     },
     "nullable": [
       false,
@@ -170,8 +181,9 @@
       true,
       true,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "9c9fb0f45b5fa7bf75de05371a9e2336abd8ff263983264c19bdc0c5740014c2"
+  "hash": "53e03f8dd69167b2e036c1cddb5c7fec8ed55898ff5e568149a0bf19b42f23be"
 }

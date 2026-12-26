@@ -52,6 +52,19 @@ pub(crate) struct StoredRow {
     pub status: Option<String>,
     pub excluded: bool,
     pub matched: bool,
+    pub group_id: Option<String>,
+}
+
+/// [`super::RowFilter`] with its values as SQLite compares them.
+#[derive(Debug, Default)]
+pub(crate) struct RowCriteria {
+    pub kind: Option<String>,
+    pub from: Option<String>,
+    pub to: Option<String>,
+    pub unmatched_only: bool,
+    pub matched_only: bool,
+    /// A `LIKE` pattern from `crate::search::contains_pattern`.
+    pub pattern: Option<String>,
 }
 
 /// Every currency Saldo knows, for reading amounts in a row's currency.
@@ -242,15 +255,12 @@ pub(crate) async fn upsert_row(
     })
 }
 
-/// Rows newest last, with the filters; and the total.
-#[allow(clippy::too_many_arguments)] // the filters, then paging
+/// Rows newest first, with the filters; and the total. Rows of the same
+/// moment keep the order of their file.
 pub(crate) async fn rows(
     conn: &mut SqliteConnection,
     household_id: &str,
-    kind: Option<&str>,
-    from: Option<&str>,
-    to: Option<&str>,
-    unmatched_only: bool,
+    criteria: &RowCriteria,
     limit: i64,
     offset: i64,
 ) -> Result<(Vec<StoredRow>, i64), AppError> {
@@ -258,23 +268,46 @@ pub(crate) async fn rows(
         StoredRow,
         r#"SELECT r.id, r.kind, r.external_id, r.date, r.time, r.amount_minor, r.currency_code, r.row_kind,
                   r.group_key, r.counterparty, r.text, r.status, r.excluded AS "excluded: bool",
-                  EXISTS (SELECT 1 FROM source_matches m WHERE m.source_row_id = r.id) AS "matched!: bool"
+                  EXISTS (SELECT 1 FROM source_matches m WHERE m.source_row_id = r.id) AS "matched!: bool",
+                  (SELECT s.group_id FROM source_matches m JOIN splits s ON s.id = m.split_id
+                   WHERE m.source_row_id = r.id AND s.household_id = r.household_id
+                   ORDER BY m.created_at LIMIT 1) AS "group_id?: String"
            FROM source_rows r
            WHERE r.household_id = ?1 AND (?2 IS NULL OR r.kind = ?2)
              AND (?3 IS NULL OR r.date >= ?3) AND (?4 IS NULL OR r.date <= ?4)
              AND (?5 = 0 OR NOT EXISTS (SELECT 1 FROM source_matches m WHERE m.source_row_id = r.id))
-           ORDER BY r.date, COALESCE(r.time, ''), r.rowid
-           LIMIT ?6 OFFSET ?7"#,
-        household_id, kind, from, to, unmatched_only, limit, offset
+             AND (?6 = 0 OR EXISTS (SELECT 1 FROM source_matches m WHERE m.source_row_id = r.id))
+             AND (?7 IS NULL OR r.text LIKE ?7 ESCAPE '\' OR r.counterparty LIKE ?7 ESCAPE '\'
+                  OR r.group_key LIKE ?7 ESCAPE '\' OR r.external_id LIKE ?7 ESCAPE '\')
+           ORDER BY r.date DESC, COALESCE(r.time, '') DESC, r.rowid
+           LIMIT ?8 OFFSET ?9"#,
+        household_id,
+        criteria.kind,
+        criteria.from,
+        criteria.to,
+        criteria.unmatched_only,
+        criteria.matched_only,
+        criteria.pattern,
+        limit,
+        offset
     )
     .fetch_all(&mut *conn)
     .await?;
     let total = sqlx::query_scalar!(
-        "SELECT COUNT(*) FROM source_rows r
-         WHERE r.household_id = ?1 AND (?2 IS NULL OR r.kind = ?2)
-           AND (?3 IS NULL OR r.date >= ?3) AND (?4 IS NULL OR r.date <= ?4)
-           AND (?5 = 0 OR NOT EXISTS (SELECT 1 FROM source_matches m WHERE m.source_row_id = r.id))",
-        household_id, kind, from, to, unmatched_only
+        r#"SELECT COUNT(*) FROM source_rows r
+           WHERE r.household_id = ?1 AND (?2 IS NULL OR r.kind = ?2)
+             AND (?3 IS NULL OR r.date >= ?3) AND (?4 IS NULL OR r.date <= ?4)
+             AND (?5 = 0 OR NOT EXISTS (SELECT 1 FROM source_matches m WHERE m.source_row_id = r.id))
+             AND (?6 = 0 OR EXISTS (SELECT 1 FROM source_matches m WHERE m.source_row_id = r.id))
+             AND (?7 IS NULL OR r.text LIKE ?7 ESCAPE '\' OR r.counterparty LIKE ?7 ESCAPE '\'
+                  OR r.group_key LIKE ?7 ESCAPE '\' OR r.external_id LIKE ?7 ESCAPE '\')"#,
+        household_id,
+        criteria.kind,
+        criteria.from,
+        criteria.to,
+        criteria.unmatched_only,
+        criteria.matched_only,
+        criteria.pattern
     )
     .fetch_one(&mut *conn)
     .await?;

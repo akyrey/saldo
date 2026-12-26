@@ -67,11 +67,13 @@ async fn an_amazon_export_is_stored_with_its_rows_and_an_event() {
         .await
         .unwrap();
     assert_eq!(rows.total, 2);
-    let first = &rows.items[0];
-    assert_eq!(first.group_key.as_deref(), Some("171-7425934-8821916"));
-    assert_eq!(first.amount, "103.89");
-    assert_eq!(first.row_kind, "item");
-    assert!(!first.matched);
+    // Newest first, so the 2020 order comes last.
+    let oldest = &rows.items[1];
+    assert_eq!(oldest.group_key.as_deref(), Some("171-7425934-8821916"));
+    assert_eq!(oldest.amount, "103.89");
+    assert_eq!(oldest.row_kind, "item");
+    assert!(!oldest.matched);
+    assert_eq!(oldest.group_id, None);
     assert_eq!(sources.documents(&ctx).await.unwrap().len(), 1);
 }
 
@@ -117,7 +119,8 @@ async fn the_same_file_twice_is_a_conflict_and_a_newer_export_adds_only_new_rows
         .await
         .unwrap();
     assert_eq!(rows.total, 2);
-    assert_eq!(rows.items[0].status.as_deref(), Some("Closed"));
+    assert_eq!(rows.items[1].text.as_deref(), Some("Book"));
+    assert_eq!(rows.items[1].status.as_deref(), Some("Closed"));
 }
 
 #[tokio::test]
@@ -184,6 +187,78 @@ async fn rows_can_be_filtered_by_date_and_kind() {
         .unwrap();
     assert_eq!(rows.total, 1);
     assert_eq!(rows.items[0].kind, "amazon_orders");
+}
+
+/// The texts of the rows a search finds, newest first.
+async fn found(test: &TestApp, ctx: &saldo_app::ctx::HouseholdCtx, text: &str) -> Vec<String> {
+    let filter = RowFilter {
+        text: Some(text.to_string()),
+        ..RowFilter::default()
+    };
+    let rows = test
+        .app
+        .sources
+        .rows(ctx, filter, PageRequest::default())
+        .await
+        .unwrap();
+    assert_eq!(rows.total, i64::try_from(rows.items.len()).unwrap());
+    rows.items
+        .into_iter()
+        .map(|r| r.text.or(r.counterparty).unwrap_or_default())
+        .collect()
+}
+
+#[tokio::test]
+async fn rows_are_searched_by_text_order_and_counterparty() {
+    let (test, ctx) = household("search").await;
+    let sources = &test.app.sources;
+    let orders = format!(
+        "{AMAZON_HEADER}405-1-1,2024-01-05T10:00:00Z,EUR,12.34,Cotton 50% shirt,Closed,Visa - 1,B1\n\
+         406-1-1,2024-02-01T10:00:00Z,EUR,5.00,Pack of 500 pens,Closed,Visa - 1,B2\n"
+    );
+    for input in [
+        upload("amazon_orders", "a.csv", orders.into_bytes()),
+        upload("paypal", "paypal.csv", fixture("paypal.csv")),
+    ] {
+        sources.upload(&ctx, Origin::Api, input).await.unwrap();
+    }
+
+    assert_eq!(found(&test, &ctx, "PENS").await, ["Pack of 500 pens"]);
+    assert_eq!(found(&test, &ctx, "405-1").await, ["Cotton 50% shirt"]);
+    // `%` is a character to find, not a wildcard.
+    assert_eq!(found(&test, &ctx, "50%").await, ["Cotton 50% shirt"]);
+    assert!(!found(&test, &ctx, "quattrozampe").await.is_empty());
+    assert!(found(&test, &ctx, "nothing like it").await.is_empty());
+}
+
+#[tokio::test]
+async fn rows_come_newest_first_across_pages() {
+    let (test, ctx) = household("pages").await;
+    let sources = &test.app.sources;
+    let orders = format!(
+        "{AMAZON_HEADER}405-1-1,2024-01-05T10:00:00Z,EUR,1.00,Old,Closed,Visa - 1,B1\n\
+         407-1-1,2024-03-01T10:00:00Z,EUR,3.00,New,Closed,Visa - 1,B3\n\
+         406-1-1,2024-02-01T10:00:00Z,EUR,2.00,Middle,Closed,Visa - 1,B2\n"
+    );
+    sources
+        .upload(
+            &ctx,
+            Origin::Api,
+            upload("amazon_orders", "a.csv", orders.into_bytes()),
+        )
+        .await
+        .unwrap();
+    let mut texts = Vec::new();
+    for page in 1..=3 {
+        let request = PageRequest::new(Some(page), Some(1)).unwrap();
+        let rows = sources
+            .rows(&ctx, RowFilter::default(), request)
+            .await
+            .unwrap();
+        assert_eq!(rows.total, 3);
+        texts.extend(rows.items.into_iter().filter_map(|r| r.text));
+    }
+    assert_eq!(texts, ["New", "Middle", "Old"]);
 }
 
 #[tokio::test]
